@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\HRD;
 use App\Models\Pelamar;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
@@ -16,6 +17,13 @@ class LupaSandiController extends Controller
      */
     public function showForm(Request $request)
     {
+        if ($request->boolean('fresh')) {
+            session()->forget(['reset_email', 'reset_otp', 'reset_step', 'otp_verified']);
+            if ($request->filled('role')) {
+                session(['reset_role' => $request->query('role')]);
+            }
+        }
+
         $step = session('reset_step', 'email');
         $email = session('reset_email', '');
         $role = session('reset_role', $request->query('role', 'pelamar'));
@@ -108,14 +116,18 @@ class LupaSandiController extends Controller
         }
 
         // Update password for corresponding user
+        $hashed = Hash::make($kataSandiBaru);
         if ($role === 'hrd') {
             HRD::where('email', $email)->update([
-                'kata_sandi' => Hash::make($kataSandiBaru),
+                'kata_sandi' => $hashed,
             ]);
             $redirectRoute = route('hrd.auth.showLogin');
         } else {
             Pelamar::where('email', $email)->update([
-                'kata_sandi' => Hash::make($kataSandiBaru),
+                'kata_sandi' => $hashed,
+            ]);
+            User::where('email', $email)->update([
+                'password' => $hashed,
             ]);
             $redirectRoute = route('pelamar.auth.showLogin');
         }

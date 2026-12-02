@@ -208,9 +208,9 @@ class QATestCasesFase5NavigasiProfilTest extends TestCase
     }
 
     /**
-     * Pelamar 6: Akun baru pelamar tersimpan di tabel 'pelamar' (bukan tabel 'users')
+     * Pelamar 6: Akun baru pelamar tersimpan di tabel 'users' dan tabel 'pelamar'
      */
-    public function test_pelamar6_akun_baru_pelamar_tersimpan_di_tabel_pelamar_bukan_users()
+    public function test_pelamar6_akun_baru_pelamar_tersimpan_di_tabel_pelamar_dan_users()
     {
         $uniqueEmail = 'verifikasi_tabel_' . time() . '@gmail.com';
 
@@ -231,9 +231,13 @@ class QATestCasesFase5NavigasiProfilTest extends TestCase
             'pendidikan_terakhir' => 'D3',
         ]);
 
-        // 2. Verifikasi tabel 'users' TIDAK menyimpan akun pelamar (sesuai arsitektur multi-guard BlitzHire)
-        $this->assertDatabaseMissing('users', [
+        // 2. Verifikasi data juga tersimpan di tabel 'users' dengan password yang valid
+        $this->assertDatabaseHas('users', [
             'email' => $uniqueEmail,
+            'name'  => 'Verifikasi Tabel User',
         ]);
+        $userRecord = \App\Models\User::where('email', $uniqueEmail)->first();
+        $this->assertNotNull($userRecord);
+        $this->assertTrue(Hash::check('password123', $userRecord->password));
     }
 }

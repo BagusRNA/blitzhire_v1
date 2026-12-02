@@ -7,6 +7,7 @@ use App\Models\Lowongan;
 use App\Models\JadwalWawancara;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -124,6 +125,14 @@ class HRDController extends Controller
             ['name' => 'Soft Skills', 'weight' => '15%', 'chips' => ['Komunikasi', 'Teamwork', 'Problem Solving', 'Leadership']],
         ];
 
+        if (Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
+            $saved = json_decode(Storage::disk('local')->get('konfigurasi_penilaian.json'), true);
+            if (is_array($saved)) {
+                $thresholds = $saved['thresholds'] ?? $thresholds;
+                $categories = $saved['categories'] ?? $categories;
+            }
+        }
+
         return Inertia::render('HRD/KonfigurasiPenilaian', [
             'thresholds' => $thresholds,
             'categories' => $categories,
@@ -168,6 +177,11 @@ class HRDController extends Controller
         if (round($totalBobot) !== 100.0) {
             return back()->withErrors(['categories' => 'Konfigurasi tidak valid!']);
         }
+
+        Storage::disk('local')->put('konfigurasi_penilaian.json', json_encode([
+            'thresholds' => $thresholds,
+            'categories' => $categories,
+        ], JSON_PRETTY_PRINT));
 
         return back()->with('success', 'Konfigurasi penilaian berhasil disimpan.');
     }

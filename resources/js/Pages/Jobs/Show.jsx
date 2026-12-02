@@ -34,7 +34,10 @@ export default function JobShow({ job, hasActiveApplication = false }) {
         }
     }, [pelamar]);
 
+    const isClosed = job.status_lowongan && job.status_lowongan !== 'Aktif';
+
     const handleOpenApply = () => {
+        if (isClosed) return;
         if (!pelamar) {
             router.visit('/login');
             return;
@@ -93,7 +96,20 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                                 <span className="badge-status-solid">{job.tipe_pekerjaan}</span>
                             </div>
                         </div>
-                        {hasActiveApplication ? (
+                        {isClosed ? (
+                            <div className="flex flex-col items-end">
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="px-4 py-2.5 rounded bg-gray-200 text-gray-600 text-xs font-bold uppercase tracking-wider cursor-not-allowed border border-gray-300"
+                                >
+                                    Lowongan Ditutup
+                                </button>
+                                <span className="text-[11px] text-gray-500 mt-1">
+                                    Pendaftaran untuk lowongan ini sudah ditutup.
+                                </span>
+                            </div>
+                        ) : hasActiveApplication ? (
                             <div className="flex flex-col items-end">
                                 <button 
                                     type="button"
@@ -150,9 +166,9 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                 maxWidth="max-w-lg"
             >
                 <form onSubmit={submitApplication} className="job-apply-form">
-                    {(errors.duplicate || flash?.error) && (
+                    {(errors.duplicate || errors.closed || flash?.error) && (
                         <div className="p-3 mb-4 bg-red-50 border border-red-300 text-red-700 text-xs font-semibold rounded">
-                            {errors.duplicate || flash?.error}
+                            {errors.duplicate || errors.closed || flash?.error}
                         </div>
                     )}
                     <div className="form-group">
@@ -161,7 +177,8 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                             type="text" 
                             className="form-input-base" 
                             value={data.nama} 
-                            onChange={e => setData('nama', e.target.value)} 
+                            onChange={e => setData('nama', e.target.value)}
+                            required
                         />
                         {errors.nama && <p className="form-error-base">{errors.nama}</p>}
                     </div>
@@ -171,7 +188,8 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                             type="email" 
                             className="form-input-base" 
                             value={data.email} 
-                            onChange={e => setData('email', e.target.value)} 
+                            onChange={e => setData('email', e.target.value)}
+                            required
                         />
                         {errors.email && <p className="form-error-base">{errors.email}</p>}
                     </div>
@@ -192,7 +210,8 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                             onChange={e => {
                                 const val = e.target.value.replace(/[^0-9]/g, '');
                                 setData('nomor_telepon', val);
-                            }} 
+                            }}
+                            required
                         />
                         {errors.nomor_telepon && <p className="form-error-base">{errors.nomor_telepon}</p>}
                     </div>
@@ -202,7 +221,8 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                             className="form-textarea-base" 
                             rows="2"
                             value={data.alamat} 
-                            onChange={e => setData('alamat', e.target.value)} 
+                            onChange={e => setData('alamat', e.target.value)}
+                            required
                         />
                         {errors.alamat && <p className="form-error-base">{errors.alamat}</p>}
                     </div>
@@ -273,5 +293,3 @@ export default function JobShow({ job, hasActiveApplication = false }) {
         </div>
     );
 }
-
-/* Test */

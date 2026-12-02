@@ -6,6 +6,7 @@ use Tests\TestCase;
 use App\Models\HRD;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 class QATestCasesFase5Test extends TestCase
@@ -46,6 +47,8 @@ class QATestCasesFase5Test extends TestCase
      */
     public function test_tc63_tc68_simpan_konfigurasi_valid_berhasil()
     {
+        Storage::fake('local');
+
         $validThresholds = [
             ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => '70%'],
             ['label' => 'Skor Auto-Reject', 'key' => 'auto_reject', 'value' => '40%'],
@@ -67,6 +70,14 @@ class QATestCasesFase5Test extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('success', 'Konfigurasi penilaian berhasil disimpan.');
+
+        $reload = $this->actingAs($this->hrd, 'hrd')
+            ->get('/hrd/konfigurasi-penilaian');
+        $reload->assertStatus(200);
+        $reload->assertInertia(fn (Assert $page) => $page
+            ->where('thresholds.0.value', '70%')
+            ->where('categories.0.chips', ['S1', 'D3'])
+        );
     }
 
     /**

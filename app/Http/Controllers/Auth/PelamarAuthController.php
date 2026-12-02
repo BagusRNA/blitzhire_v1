@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pelamar;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 
@@ -100,7 +102,7 @@ class PelamarAuthController extends Controller
             return back()->withErrors(['email' => 'Email tidak valid!'])->withInput();
         }
 
-        if (Pelamar::where('email', $email)->exists()) {
+        if (Pelamar::where('email', $email)->exists() || User::where('email', $email)->exists()) {
             return back()->withErrors(['email' => 'Email sudah terdaftar!'])->withInput();
         }
 
@@ -112,14 +114,25 @@ class PelamarAuthController extends Controller
             ])->withInput();
         }
 
-        Pelamar::create([
-            'nama_lengkap'        => $fields['nama_lengkap'],
-            'email'               => $email,
-            'kata_sandi'          => Hash::make($fields['kata_sandi']),
-            'nomor_hp'            => $fields['nomor_hp'],
-            'alamat'              => $fields['alamat'],
-            'pendidikan_terakhir' => $fields['pendidikan_terakhir'],
-        ]);
+        $hashedPassword = Hash::make($fields['kata_sandi']);
+
+        DB::transaction(function () use ($fields, $email, $hashedPassword) {
+            Pelamar::create([
+                'nama_lengkap'        => $fields['nama_lengkap'],
+                'email'               => $email,
+                'kata_sandi'          => $hashedPassword,
+                'nomor_hp'            => $fields['nomor_hp'],
+                'alamat'              => $fields['alamat'],
+                'pendidikan_terakhir' => $fields['pendidikan_terakhir'],
+            ]);
+
+            // Pelamar 6: Simpan juga akun pengguna ke tabel users
+            User::create([
+                'name'     => $fields['nama_lengkap'],
+                'email'    => $email,
+                'password' => $hashedPassword,
+            ]);
+        });
 
         // TC22: Redirect to login with success pop-up "Akun berhasil dibuat!"
         return redirect()->route('pelamar.auth.showLogin')->with('status', 'Akun berhasil dibuat!');

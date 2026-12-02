@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import HRDLayout from "@/Layouts/HRDLayout";
 import StatusBadge from "@/Components/StatusBadge";
 
-export default function ManajemenData({ pelamar = [], flash }) {
+export default function ManajemenData({ pelamar = [], flash: propFlash }) {
+    const pageFlash = usePage().props?.flash;
+    const flash = propFlash || pageFlash || {};
     // Selection state
     const [selectedIds, setSelectedIds] = useState([]);
 
@@ -17,15 +19,13 @@ export default function ManajemenData({ pelamar = [], flash }) {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState(null);
 
-    // Filter action (TC54 & HRD 11)
+    // Filter action (TC54, TC55 & HRD 11): only apply when Filter button is clicked
     const handleTipeChange = (val) => {
         setSelectedTipe(val);
-        setAppliedTipe(val);
     };
 
     const handleStatusChange = (val) => {
         setSelectedStatus(val);
-        setAppliedStatus(val);
     };
 
     const handleApplyFilter = () => {
@@ -43,9 +43,17 @@ export default function ManajemenData({ pelamar = [], flash }) {
     // Filter logic
     const filteredPelamar = pelamar.filter((item) => {
         if (appliedTipe !== "Semua") {
-            const tipe = item.lowongan?.tipe_pekerjaan ?? "";
-            if (appliedTipe === "Full-Time" && tipe !== "Full-Time") return false;
-            if (appliedTipe === "Magang / PKL" && !["Magang", "PKL", "Magang / PKL", "Internship"].includes(tipe)) return false;
+            const tipe = (item.lowongan?.tipe_pekerjaan ?? "").toLowerCase();
+            if (appliedTipe === "Full-Time" && tipe !== "full-time") return false;
+            if (
+                appliedTipe === "Magang / PKL" &&
+                !["magang", "pkl", "magang / pkl", "internship", "internship/pkl"].includes(tipe) &&
+                !tipe.includes("intern") &&
+                !tipe.includes("pkl") &&
+                !tipe.includes("magang")
+            ) {
+                return false;
+            }
         }
 
         if (appliedStatus !== "Semua") {
@@ -103,10 +111,8 @@ export default function ManajemenData({ pelamar = [], flash }) {
     const printLaporan = (type) => {
         const params = new URLSearchParams();
         params.append("format", "print");
-        const t = appliedTipe !== "Semua" ? appliedTipe : selectedTipe;
-        const s = appliedStatus !== "Semua" ? appliedStatus : selectedStatus;
-        if (t !== "Semua") params.append("type", t);
-        if (s !== "Semua") params.append("status", s);
+        if (appliedTipe !== "Semua") params.append("type", appliedTipe);
+        if (appliedStatus !== "Semua") params.append("status", appliedStatus);
         window.open(`/hrd/laporan/${type}?${params.toString()}`, "_blank");
     };
 
@@ -290,7 +296,7 @@ export default function ManajemenData({ pelamar = [], flash }) {
                                                     {item.dokumen.map((doc) => (
                                                         <a
                                                             key={doc.id_dokumen}
-                                                            href={`/storage/${doc.path_file}`}
+                                                            href={route('hrd.kandidat.dokumen.view', doc.id_dokumen)}
                                                             target="_blank"
                                                             rel="noreferrer"
                                                             className="hrd-doc-link inline-flex items-center gap-1"

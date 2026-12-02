@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\JadwalWawancara;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -218,7 +219,7 @@ class LamaranDetailController extends Controller
         $jadwalTerakhir = $lamaran->wawancara->last();
 
         $pengajuanPelamar = null;
-        if ($jadwalTerakhir && str_contains($jadwalTerakhir->catatan ?? '', '[Pengajuan Jadwal Ulang Pelamar]')) {
+        if ($jadwalTerakhir && str_contains($jadwalTerakhir->catatan ?? '', '[Pengajuan Jadwal Ulang Pelamar')) {
             $pengajuanPelamar = $jadwalTerakhir->catatan;
         }
 
@@ -269,19 +270,33 @@ class LamaranDetailController extends Controller
     public function lanjutPenawaran(Request $request, $id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
-        
-        // Simpan catatan wawancara jika ada (dari HasilWawancara)
-        if ($request->filled('catatan')) {
-            $jadwal = $lamaran->wawancara->last();
-            if ($jadwal) {
-                $jadwal->update(['catatan' => $request->catatan]);
+
+        // Tandai wawancara terakhir sebagai Selesai dan simpan catatan wawancara jika ada (IR25 / TC41)
+        $jadwal = $lamaran->wawancara->last();
+        if ($jadwal) {
+            $updateData = ['status_wawancara' => 'Selesai'];
+            if ($request->filled('catatan')) {
+                $updateData['catatan'] = $request->catatan;
             }
+            $jadwal->update($updateData);
         }
 
         $lamaran->update(['status_lamaran' => 'Penawaran']);
 
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Kandidat dilanjutkan ke tahap Penawaran.');
+    }
+
+    /**
+     * Pindahkan kandidat dari Penawaran ke tahap Status Kandidat (Pending)
+     */
+    public function lanjutStatusKandidat($id_lamaran)
+    {
+        $lamaran = $this->getLamaran($id_lamaran);
+        $lamaran->update(['status_lamaran' => 'Pending']);
+
+        return redirect()->route('hrd.kandidat.detail', $lamaran->id_lamaran)
+            ->with('success', 'Kandidat dipindahkan ke Status Kandidat (menunggu keputusan akhir).');
     }
 
     // ─── Actions: Terima / Tolak ─────────────────────────────────────────────
@@ -332,13 +347,14 @@ class LamaranDetailController extends Controller
     }
 
     /**
-     * Lihat berkas CV kandidat secara inline di tab browser (HRD 6)
+     * Lihat berkas dokumen kandidat secara inline di tab browser (HRD 6 & HRD 21)
      */
     public function viewDokumen($id_dokumen)
     {
         $dok = \App\Models\DokumenPelamar::findOrFail($id_dokumen);
-        
+
         $candidates = [
+            Storage::disk('local')->path($dok->path_file),
             storage_path('app/public/' . $dok->path_file),
             storage_path('app/' . $dok->path_file),
             storage_path('app/private/' . $dok->path_file),
@@ -347,8 +363,17 @@ class LamaranDetailController extends Controller
 
         foreach ($candidates as $filePath) {
             if (file_exists($filePath) && is_file($filePath)) {
+                $ext = strtolower(pathinfo($dok->file_dokumen ?: $filePath, PATHINFO_EXTENSION));
+                $mimeMap = [
+                    'pdf'  => 'application/pdf',
+                    'jpg'  => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'png'  => 'image/png',
+                ];
+                $mime = $mimeMap[$ext] ?? (@mime_content_type($filePath) ?: 'application/octet-stream');
+
                 return response()->file($filePath, [
-                    'Content-Type' => 'application/pdf',
+                    'Content-Type' => $mime,
                     'Content-Disposition' => 'inline; filename="' . $dok->file_dokumen . '"',
                 ]);
             }
@@ -418,6 +443,7 @@ class LamaranDetailController extends Controller
         $dok = \App\Models\DokumenPelamar::findOrFail($id_dokumen);
         
         $candidates = [
+            Storage::disk('local')->path($dok->path_file),
             storage_path('app/public/' . $dok->path_file),
             storage_path('app/' . $dok->path_file),
             storage_path('app/private/' . $dok->path_file),

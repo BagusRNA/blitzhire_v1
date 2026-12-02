@@ -25,38 +25,74 @@ class ScoringService
             return '';
         }
 
+        $isPdf = str_starts_with(ltrim($content), '%PDF-');
         $text = '';
 
-        // Check for PDF stream blocks
-        if (preg_match_all('#stream[\r\n]+(.*?)[\r\n]+endstream#s', $content, $matches)) {
+        // Check for PDF stream blocks and extract text operators (Tj / TJ / ' / ")
+        if (preg_match_all('#stream[\r\n]+(.*?)[\r\n]*endstream#s', $content, $matches)) {
             foreach ($matches[1] as $stream) {
+                $data = $stream;
                 $uncompressed = @gzuncompress($stream);
-                $data = ($uncompressed !== false) ? $uncompressed : $stream;
-
-                if (preg_match_all('#\((.*?)\)\s*Tj#s', $data, $textMatches)) {
-                    $text .= ' ' . implode(' ', $textMatches[1]);
+                if ($uncompressed !== false) {
+                    $data = $uncompressed;
+                } else {
+                    $inflated = @gzinflate($stream);
+                    if ($inflated !== false) {
+                        $data = $inflated;
+                    }
                 }
+
+                // Extract literal string operators: (text) Tj, (text) ', (text) "
+                if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $data, $textMatches)) {
+                    foreach ($textMatches[1] as $rawStr) {
+                        $text .= ' ' . $this->unescapePdfString($rawStr);
+                    }
+                }
+
+                // Extract array text operators: [(text) -20 (more)] TJ
                 if (preg_match_all('#\[(.*?)\]\s*TJ#s', $data, $arrayMatches)) {
                     foreach ($arrayMatches[1] as $arr) {
-                        if (preg_match_all('#\((.*?)\)#s', $arr, $subMatches)) {
-                            $text .= ' ' . implode(' ', $subMatches[1]);
+                        if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)#s', $arr, $subMatches)) {
+                            foreach ($subMatches[1] as $rawStr) {
+                                $text .= ' ' . $this->unescapePdfString($rawStr);
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Fallback for plain-text / non-compressed PDF text
-        if (empty(trim($text))) {
+        // Also check uncompressed page text outside stream blocks if any
+        if ($isPdf && empty(trim($text))) {
+            if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $content, $textMatches)) {
+                foreach ($textMatches[1] as $rawStr) {
+                    $text .= ' ' . $this->unescapePdfString($rawStr);
+                }
+            }
+        }
+
+        // Only fall back to plain-text cleaning for non-PDF mock files (never for blank %PDF- files)
+        if (!$isPdf && empty(trim($text))) {
             $clean = preg_replace('/[^\x20-\x7E\r\n\t]/', ' ', $content);
-            $clean = preg_replace('/obj|endobj|stream|endstream|xref|trailer|startxref/i', ' ', $clean);
             $clean = trim(preg_replace('/\s+/', ' ', $clean));
-            if (strlen($clean) > 30) {
+            if (strlen($clean) > 0) {
                 $text = $clean;
             }
         }
 
-        return trim($text);
+        return trim(preg_replace('/\s+/', ' ', $text));
+    }
+
+    private function unescapePdfString(string $str): string
+    {
+        $clean = str_replace(
+            ["\0", '\\(', '\\)', '\\\\', '\\n', '\\r', '\\t'],
+            ['', '(', ')', '\\', "\n", "\r", "\t"],
+            $str
+        );
+
+        // Strip UTF-16BE BOM prefix if present after null-byte removal
+        return ltrim($clean, "\xFE\xFF");
     }
 
     /**
@@ -70,8 +106,8 @@ class ScoringService
     {
         $trimmedCv = trim($extractedCvText);
 
-        // Pelamar 9: Jika isi CV kosong, skor kecocokan adalah 0%
-        if (empty($trimmedCv)) {
+        // Pelamar 9: Jika isi CV kosong atau tidak memiliki teks kata yang bermakna, skor kecocokan adalah 0%
+        if (empty($trimmedCv) || !preg_match('/[a-zA-Z0-9]{2,}/', $trimmedCv)) {
             $lamaran->update(['skor_kecocokan' => 0.0]);
             return 0.0;
         }
@@ -88,33 +124,39 @@ class ScoringService
 
         // Kumpulkan kata kunci dari posisi, kualifikasi, deskripsi, dan konfigurasi penilaian
         $keywords = [];
+        $stopwords = [
+            'dengan', 'untuk', 'dalam', 'yang', 'serta', 'dapat', 'memiliki', 'adalah',
+            'atau', 'dari', 'pada', 'sebagai', 'minimal', 'pengalaman', 'mampu', 'bekerja',
+            'secara', 'baik', 'akan', 'oleh', 'dan', 'di', 'ke', 'the', 'and', 'for',
+            'with', 'are', 'this', 'that', 'from', 'into', 'have', 'has', 'tahun',
+        ];
 
         // 1. Dari posisi lowongan
         $posisi = $lowongan->posisi ?? $lowongan->judul_lowongan ?? '';
-        foreach (explode(' ', strtolower($posisi)) as $word) {
+        foreach (preg_split('/[\s,;.()\/-]+/', strtolower($posisi)) as $word) {
             $word = trim($word);
-            if (strlen($word) > 2) {
+            if (strlen($word) >= 2 && !in_array($word, $stopwords)) {
                 $keywords[] = $word;
             }
         }
 
         // 2. Dari kualifikasi lowongan
         if (!empty($lowongan->kualifikasi)) {
-            $lines = preg_split('/[\r\n,;-]+/', strtolower($lowongan->kualifikasi));
-            foreach ($lines as $line) {
-                $line = trim($line);
-                if (strlen($line) > 2) {
-                    $keywords[] = $line;
+            $tokens = preg_split('/[\s,;.()\/:\r\n-]+/', strtolower($lowongan->kualifikasi));
+            foreach ($tokens as $token) {
+                $token = trim($token);
+                if (strlen($token) >= 2 && !in_array($token, $stopwords)) {
+                    $keywords[] = $token;
                 }
             }
         }
 
         // 3. Dari deskripsi lowongan
         if (!empty($lowongan->deskripsi)) {
-            $words = preg_split('/[\s,;.()\/-]+/', strtolower($lowongan->deskripsi));
+            $words = preg_split('/[\s,;.()\/:\r\n-]+/', strtolower($lowongan->deskripsi));
             foreach ($words as $w) {
                 $w = trim($w);
-                if (strlen($w) > 4 && !in_array($w, ['dengan', 'untuk', 'dalam', 'yang', 'serta', 'dapat', 'memiliki', 'adalah'])) {
+                if (strlen($w) > 3 && !in_array($w, $stopwords)) {
                     $keywords[] = $w;
                 }
             }
@@ -134,16 +176,20 @@ class ScoringService
             }
         }
 
-        // Default competency keywords
-        $defaultSkills = ['laravel', 'react', 'php', 'javascript', 'sql', 'mysql', 'postgresql', 'figma', 'ui', 'ux', 'html', 'css', 'tailwind', 'git', 'api', 'komunikasi', 'teamwork', 's1', 'd3', 'teknik', 'informatika'];
-        $keywords = array_unique(array_merge($keywords, $defaultSkills));
+        // Fallback minimal hanya jika lowongan belum memiliki keyword sama sekali
+        if (empty($keywords)) {
+            $keywords = ['laravel', 'react', 'php', 'javascript', 'sql', 'figma', 'html', 'css'];
+        }
+
+        $keywords = array_values(array_unique($keywords));
 
         $lowerCv = strtolower($trimmedCv);
         $matchedCount = 0;
         $totalKeywords = count($keywords);
 
         foreach ($keywords as $kw) {
-            if (str_contains($lowerCv, $kw)) {
+            $pattern = '/(?<![a-z0-9])' . preg_quote($kw, '/') . '(?![a-z0-9])/i';
+            if (preg_match($pattern, $lowerCv)) {
                 $matchedCount++;
             }
         }
@@ -151,9 +197,9 @@ class ScoringService
         if ($matchedCount === 0) {
             $score = 0.0;
         } else {
-            // Hitung persentase kecocokan
+            // Hitung persentase kecocokan secara proporsional terhadap isi CV
             $ratio = $matchedCount / max(1, min($totalKeywords, 15));
-            $score = round(min(98.0, max(20.0, $ratio * 100)), 1);
+            $score = round(min(100.0, $ratio * 100), 1);
         }
 
         $lamaran->update(['skor_kecocokan' => $score]);

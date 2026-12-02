@@ -113,8 +113,12 @@ export default function Dashboard({ lamarans, lamaran }) {
             if (app.wawancara && app.wawancara.length > 0) return 2;
             return 1;
         }
-        if (status.includes('dokumen')) return 4;
-        if (status.includes('penawaran') || status.includes('offer')) return 3;
+        if (status.includes('dokumen') || status.includes('pending')) return 4;
+        if (status.includes('penawaran') || status.includes('offer')) {
+            const latestAppOffer = app.penawaran?.[app.penawaran.length - 1];
+            if (latestAppOffer?.status_penawaran === 'Diterima') return 4;
+            return 3;
+        }
         if (status.includes('wawancara') || status.includes('interview')) return 2;
         if (status.includes('screening')) return 1;
         return 0; // Lamaran Diterima
@@ -805,18 +809,38 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 )}
 
                                 {/* ── TAHAP 1: SCREENING ── */}
-                                {viewedStageIndex === 1 && (
+                                {viewedStageIndex === 1 && (() => {
+                                    const hasScore = activeApp?.skor_kecocokan !== null && activeApp?.skor_kecocokan !== undefined;
+                                    const skor = hasScore ? Number(activeApp.skor_kecocokan) : null;
+                                    const skorLabel = !hasScore
+                                        ? 'Belum Dinilai'
+                                        : skor >= 75
+                                            ? `${skor}% (Tingkat Kecocokan Tinggi)`
+                                            : skor >= 50
+                                                ? `${skor}% (Tingkat Kecocokan Sedang)`
+                                                : skor > 0
+                                                    ? `${skor}% (Tingkat Kecocokan Rendah)`
+                                                    : '0% (Tidak Ada Kecocokan / CV Kosong)';
+                                    const screeningStatus = isRejected && currentStageIndex === 1
+                                        ? 'TIDAK LOLOS'
+                                        : currentStageIndex > 1
+                                            ? 'LOLOS SELEKSI AWAL'
+                                            : (skor !== null && skor >= 60)
+                                                ? 'MEMENUHI SYARAT'
+                                                : 'DALAM PENINJAUAN';
+
+                                    return (
                                     <div className="space-y-3">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <InfoCard
                                                 label="SKOR KECOCOKAN KUALIFIKASI"
-                                                value={activeApp?.skor_kecocokan ? `${activeApp.skor_kecocokan}% (Tingkat Kecocokan Tinggi)` : '85.00% (Memenuhi Syarat)'}
+                                                value={skorLabel}
                                                 valueClassName="text-black font-extrabold"
                                             />
                                             <InfoCard
                                                 label="STATUS SCREENING"
-                                                value={currentStageIndex > 1 || activeApp?.skor_kecocokan ? 'LOLOS SELEKSI AWAL' : 'DALAM PENINJAUAN'}
-                                                valueClassName={currentStageIndex > 1 || activeApp?.skor_kecocokan ? 'text-green-700 font-bold' : 'text-gray-800'}
+                                                value={screeningStatus}
+                                                valueClassName={currentStageIndex > 1 ? 'text-green-700 font-bold' : (isRejected && currentStageIndex === 1 ? 'text-red-700 font-bold' : 'text-gray-800')}
                                             />
                                             <InfoCard
                                                 label="TIM EVALUATOR"
@@ -835,7 +859,8 @@ export default function Dashboard({ lamarans, lamaran }) {
                                             </p>
                                         </div>
                                     </div>
-                                )}
+                                    );
+                                })()}
 
                                 {/* ── TAHAP 2: WAWANCARA (INTERVIEW) ── */}
                                 {viewedStageIndex === 2 && (
@@ -1291,72 +1316,95 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 )}
 
                                 {/* ── TAHAP 5: SURAT KEPUTUSAN (SK) ── */}
-                                {viewedStageIndex === 5 && (
+                                {viewedStageIndex === 5 && (() => {
+                                    const uploadedSK = activeApp?.dokumen?.find(d => {
+                                        const j = (d.jenis_dokumen || '').trim().toLowerCase();
+                                        return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
+                                    });
+
+                                    return (
                                     <>
                                         {!isRejected ? (
-                                            <div className="pelamar-sk-card">
-                                                <div className="pelamar-sk-header">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="pelamar-sk-icon-box">
-                                                            PDF
+                                            uploadedSK ? (
+                                                <div className="pelamar-sk-card">
+                                                    <div className="pelamar-sk-header">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="pelamar-sk-icon-box">
+                                                                PDF
+                                                            </div>
+                                                            <div>
+                                                                <h5 className="pelamar-sk-title">
+                                                                    {uploadedSK.file_dokumen}
+                                                                </h5>
+                                                                <p className="pelamar-sk-subtitle">
+                                                                    Dokumen Resmi Keputusan Penerimaan Kerja • Terverifikasi HRD
+                                                                </p>
+                                                            </div>
                                                         </div>
-                                                        <div>
-                                                            <h5 className="pelamar-sk-title">
-                                                                {(() => {
-                                                                    const uploadedSK = activeApp?.dokumen?.find(d => /keputusan|sk/i.test(d.jenis_dokumen));
-                                                                    if (uploadedSK?.file_dokumen) return uploadedSK.file_dokumen;
-                                                                    
-                                                                    const candidateName = activeApp?.pelamar?.nama_lengkap || activeApp?.nama_lengkap || 'Kandidat';
-                                                                    const cleanCandidateName = candidateName
-                                                                        .trim()
-                                                                        .replace(/[^a-zA-Z0-9]+/g, '_')
-                                                                        .replace(/^_+|_+$/g, '');
-                                                                    return `Surat_Keputusan_Penerimaan_${cleanCandidateName}.pdf`;
-                                                                })()}
-                                                            </h5>
-                                                            <p className="pelamar-sk-subtitle">
-                                                                Dokumen Resmi Keputusan Penerimaan Kerja • Terverifikasi HRD
-                                                            </p>
-                                                        </div>
+                                                        <StatusBadge variant="success">
+                                                            RESMI DITERBITKAN
+                                                        </StatusBadge>
                                                     </div>
-                                                    <StatusBadge variant="success">
-                                                        RESMI DITERBITKAN
-                                                    </StatusBadge>
-                                                </div>
 
-                                                <p className="pelamar-sk-desc">
-                                                    Sistem telah menerima dan memproses Surat Keputusan (SK) dari tim HRD. Anda dapat mengunduh berkas ini sebagai bukti kelulusan seleksi dan arsip resmi untuk keperluan administrasi onboard.
-                                                </p>
+                                                    <p className="pelamar-sk-desc">
+                                                        Sistem telah menerima dan memproses Surat Keputusan (SK) dari tim HRD. Anda dapat mengunduh berkas ini sebagai bukti kelulusan seleksi dan arsip resmi untuk keperluan administrasi onboard.
+                                                    </p>
 
-                                                <div className="pelamar-sk-actions">
-                                                    <a
-                                                        href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="btn-sk-download"
-                                                    >
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                                            <polyline points="7 10 12 15 17 10"></polyline>
-                                                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                                                        </svg>
-                                                        UNDUH SURAT KEPUTUSAN (PDF)
-                                                    </a>
-                                                    <a
-                                                        href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="btn-sk-print"
-                                                    >
-                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                                                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                                                            <rect x="6" y="14" width="12" height="8"></rect>
-                                                        </svg>
-                                                        LIHAT / CETAK SURAT
-                                                    </a>
+                                                    <div className="pelamar-sk-actions">
+                                                        <a
+                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="btn-sk-download"
+                                                        >
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                                                <polyline points="7 10 12 15 17 10"></polyline>
+                                                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                                                            </svg>
+                                                            UNDUH SURAT KEPUTUSAN (PDF)
+                                                        </a>
+                                                        <a
+                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="btn-sk-print"
+                                                        >
+                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                                                <rect x="6" y="14" width="12" height="8"></rect>
+                                                            </svg>
+                                                            LIHAT / CETAK SURAT
+                                                        </a>
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            ) : (
+                                                <div className="pelamar-sk-card">
+                                                    <div className="pelamar-sk-header">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="pelamar-sk-icon-box">
+                                                                PDF
+                                                            </div>
+                                                            <div>
+                                                                <h5 className="pelamar-sk-title">
+                                                                    Surat Keputusan Belum Diunggah
+                                                                </h5>
+                                                                <p className="pelamar-sk-subtitle">
+                                                                    Menunggu Penerbitan &amp; Unggah Berkas Resmi dari Tim HRD
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <StatusBadge variant="outline">
+                                                            MENUNGGU SK HRD
+                                                        </StatusBadge>
+                                                    </div>
+
+                                                    <p className="pelamar-sk-desc">
+                                                        Tim HRD sedang menyiapkan berkas Surat Keputusan (SK) resmi Anda dalam format PDF. Tombol untuk mengunduh Surat Keputusan akan tersedia secara otomatis setelah HRD mengunggah dokumen SK pada Status Kandidat.
+                                                    </p>
+                                                </div>
+                                            )
                                         ) : (
                                             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 space-y-2">
                                                 <div className="font-bold uppercase tracking-wider text-sm">Hasil Akhir: Tidak Lolos Seleksi</div>
@@ -1366,7 +1414,8 @@ export default function Dashboard({ lamarans, lamaran }) {
                                             </div>
                                         )}
                                     </>
-                                )}
+                                    );
+                                })()}
 
                                 {/* ── TAHAPAN BELUM DIBUKA (FUTURE STAGE) ── */}
                                 {viewedStageIndex > currentStageIndex && !isRejected && (

@@ -53,7 +53,7 @@ export default function PelamarLogin({ status }) {
                         <div>
                             <div className="flex justify-between items-center mb-1">
                                 <label className="auth-label-light mb-0">Password</label>
-                                <Link href={route('password.request', { role: 'pelamar' })} className="text-xs text-black font-bold hover:underline">Lupa Sandi?</Link>
+                                <Link href={route('password.request', { role: 'pelamar', fresh: 1 })} className="text-xs text-black font-bold hover:underline">Lupa Sandi?</Link>
                             </div>
                             <input
                                 id="kata_sandi"
@@ -102,7 +102,11 @@ export default function PelamarLogin({ status }) {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                             </svg>
                         </div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-2">Akun anda berhasil dibuat!</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">
+                            {status && status.toLowerCase().includes('kata sandi')
+                                ? status
+                                : 'Akun anda berhasil dibuat!'}
+                        </h3>
                         <p className="text-sm text-gray-600 mb-6 leading-relaxed">
                             {status || 'Akun Anda telah terdaftar. Silakan masuk menggunakan email dan kata sandi Anda.'}
                         </p>

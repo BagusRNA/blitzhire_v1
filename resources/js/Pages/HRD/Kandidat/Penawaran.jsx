@@ -25,6 +25,21 @@ export default function Penawaran({ lamaran }) {
         return isNaN(num) ? val : num.toLocaleString('id-ID');
     };
 
+    const isSuratKeputusan = (jenis = '') => {
+        const j = jenis.trim().toLowerCase();
+        return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
+    };
+
+    const dokumenTambahan = (lamaran.dokumen || []).filter(d => {
+        const j = (d.jenis_dokumen || '').toLowerCase();
+        const isCv = j.includes('cv') || j.includes('resume');
+        return !isCv && !isSuratKeputusan(d.jenis_dokumen);
+    });
+
+    const handleLanjutStatusKandidat = () => {
+        router.post(route('hrd.kandidat.lanjut_status_kandidat', lamaran.id_lamaran));
+    };
+
     return (
         <KandidatDetailLayout title="Penawaran" lamaran={lamaran}>
             <div className="space-y-4">
@@ -133,12 +148,67 @@ export default function Penawaran({ lamaran }) {
                     </div>
 
                     {/* Actions */}
-                    <div className="kandidat-action-mt">
+                    <div className="kandidat-action-mt space-y-3">
                         <button type="submit" disabled={processing} className="btn-primary w-full text-base cursor-pointer font-bold tracking-wider">
                             {processing ? 'Menyimpan...' : (existingOffer ? 'PERBARUI & AJUKAN PENAWARAN' : 'AJUKAN PENAWARAN')}
                         </button>
+                        <button
+                            type="button"
+                            onClick={handleLanjutStatusKandidat}
+                            className="btn-secondary w-full text-xs cursor-pointer font-bold tracking-wider uppercase"
+                        >
+                            LANJUT KE STATUS KANDIDAT (KEPUTUSAN AKHIR &amp; UNGGAH SK) →
+                        </button>
                     </div>
                 </form>
+
+                {/* ── Berkas & Dokumen Tambahan Pelamar (HRD 21) ── */}
+                {dokumenTambahan.length > 0 && (
+                    <div className="kandidat-box">
+                        <div className="flex items-center justify-between mb-3">
+                            <div className="kandidat-box-label mb-0">Berkas &amp; Dokumen Tambahan</div>
+                            <span className="text-[11px] font-bold text-gray-500">
+                                {dokumenTambahan.length} Berkas Tersedia
+                            </span>
+                        </div>
+                        <div className="space-y-2.5">
+                            {dokumenTambahan.map((doc) => (
+                                <div key={doc.id_dokumen} className="kandidat-doc-row bg-gray-50 p-3 rounded border border-gray-200">
+                                    <div className="kandidat-doc-meta">
+                                        <span className="hrd-doc-icon bg-orange-600 text-white font-bold text-[10px] px-1.5 py-0.5 rounded">
+                                            {doc.jenis_dokumen ? doc.jenis_dokumen.substring(0, 3).toUpperCase() : 'DOC'}
+                                        </span>
+                                        <div>
+                                            <div className="kandidat-doc-filename font-bold text-xs text-gray-900">
+                                                {doc.file_dokumen || doc.jenis_dokumen}
+                                            </div>
+                                            <div className="text-[10px] text-gray-500">
+                                                Jenis: <strong>{doc.jenis_dokumen}</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="kandidat-doc-actions flex items-center gap-2">
+                                        <a
+                                            href={route('hrd.kandidat.dokumen.view', doc.id_dokumen)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="btn-secondary-sm text-xs cursor-pointer"
+                                        >
+                                            LIHAT DOKUMEN
+                                        </a>
+                                        <a
+                                            href={route('hrd.kandidat.dokumen.download', doc.id_dokumen)}
+                                            download
+                                            className="btn-primary-sm text-xs cursor-pointer"
+                                        >
+                                            UNDUH
+                                        </a>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
         </KandidatDetailLayout>
     );

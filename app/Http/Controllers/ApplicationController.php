@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Lamaran;
+use App\Models\Lowongan;
 use App\Models\DokumenPelamar;
 use App\Services\ScoringService;
 use Illuminate\Http\Request;
@@ -16,10 +17,26 @@ class ApplicationController extends Controller
      */
     public function store(Request $request, $id_lowongan)
     {
+        $lowongan = Lowongan::findOrFail($id_lowongan);
+        if ($lowongan->status_lowongan !== 'Aktif') {
+            return back()->withErrors([
+                'closed' => 'Lowongan ini sudah ditutup dan tidak dapat dilamar.',
+            ])->with('error', 'Lowongan ini sudah ditutup dan tidak dapat dilamar.');
+        }
+
         $request->validate([
+            'nama' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|email|max:255',
+            'nomor_telepon' => 'sometimes|required|string|max:30',
+            'alamat' => 'sometimes|required|string',
             'file_dokumen' => 'required|file|mimes:pdf|max:5120', // max 5MB
             'jenis_dokumen' => 'required|string|max:100'
         ], [
+            'nama.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'nomor_telepon.required' => 'Nomor HP wajib diisi.',
+            'alamat.required' => 'Alamat wajib diisi.',
             'file_dokumen.mimes' => 'Format file tidak tepat! Harap unggah berkas berformat PDF.',
             'file_dokumen.required' => 'CV wajib diunggah.',
         ]);
@@ -65,7 +82,10 @@ class ApplicationController extends Controller
 
             // Hitung skor kecocokan CV terhadap lowongan (ScoringService)
             $scoringService = new ScoringService();
-            $fullFilePath = storage_path('app/' . $path);
+            $fullFilePath = Storage::disk('local')->path($path);
+            if (!file_exists($fullFilePath)) {
+                $fullFilePath = storage_path('app/' . $path);
+            }
             if (!file_exists($fullFilePath)) {
                 $fullFilePath = $file->getRealPath();
             }

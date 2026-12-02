@@ -12,6 +12,8 @@ const STATUS_COLUMNS = [
 
 const FINAL_STATUS_MAP = {
     Pending: { label: "PENDING", cls: "hrd-badge-pending" },
+    Dokumen: { label: "PENDING", cls: "hrd-badge-pending" },
+    "Dokumen Tambahan": { label: "PENDING", cls: "hrd-badge-pending" },
     Diterima: { label: "HIRED", cls: "hrd-badge-hired" },
     Ditolak: { label: "REJECTED", cls: "hrd-badge-rejected" },
 };
@@ -70,7 +72,10 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                   const tipe = l.lowongan?.tipe_pekerjaan ?? "";
                   if (filterTipe === "Full-Time") return tipe === "Full-Time";
                   if (filterTipe === "Magang / PKL")
-                      return ["Magang", "PKL", "Magang / PKL"].includes(tipe);
+                      return ["magang", "pkl", "magang / pkl", "internship", "internship/pkl"].includes(tipe.toLowerCase())
+                          || tipe.toLowerCase().includes("intern")
+                          || tipe.toLowerCase().includes("pkl")
+                          || tipe.toLowerCase().includes("magang");
                   return true;
               });
 
@@ -79,11 +84,13 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
     const byStatus = (status) =>
         filtered.filter((l) => {
             if (status === "Final")
-                return (
-                    l.status_lamaran === "Pending" ||
-                    l.status_lamaran === "Diterima" ||
-                    l.status_lamaran === "Ditolak"
-                );
+                return [
+                    "Pending",
+                    "Dokumen",
+                    "Dokumen Tambahan",
+                    "Diterima",
+                    "Ditolak",
+                ].includes(l.status_lamaran);
             if (status === "Wawancara")
                 return (
                     l.status_lamaran === "Wawancara" ||
@@ -154,16 +161,19 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         }
 
         if (colKey === "Final") {
-            return (
-                <button
-                    type="button"
-                    onClick={() => setRevertModalItem(item)}
-                    className="hrd-kcard-schedule-btn !border-gray-500 !text-gray-700 hover:!bg-gray-100 cursor-pointer"
-                    title="Ubah atau kembalikan status kandidat"
-                >
-                    ↩ Kembalikan Status
-                </button>
-            );
+            if (["Diterima", "Ditolak"].includes(item.status_lamaran)) {
+                return (
+                    <button
+                        type="button"
+                        onClick={() => setRevertModalItem(item)}
+                        className="hrd-kcard-schedule-btn !border-gray-500 !text-gray-700 hover:!bg-gray-100 cursor-pointer"
+                        title="Ubah atau kembalikan status kandidat"
+                    >
+                        ↩ Kembalikan Status
+                    </button>
+                );
+            }
+            return null;
         }
 
         return null;
@@ -183,6 +193,12 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         if (!isOfferStatus(item.status_lamaran)) return false;
         const latestOffer = item.penawaran?.[item.penawaran.length - 1];
         return latestOffer?.status_penawaran === "Ditolak";
+    });
+
+    const rescheduleRequests = lamaran.filter((item) => {
+        if (!["Wawancara", "Interview"].includes(item.status_lamaran)) return false;
+        const latest = item.wawancara?.[item.wawancara.length - 1];
+        return latest?.status_wawancara === "Ditunda";
     });
 
     return (
@@ -239,6 +255,32 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                                         className="text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap"
                                     >
                                         Tinjau Penawaran →
+                                    </Link>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* ── Notification Banner: Pelamar Mengajukan Jadwal Ulang Wawancara (IR22 / TC33) ── */}
+                {rescheduleRequests.length > 0 && (
+                    <div className="bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs">
+                        <div className="flex items-center gap-2 mb-1">
+                            <span className="text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
+                                📅 Pengajuan Jadwal Ulang Wawancara ({rescheduleRequests.length})
+                            </span>
+                        </div>
+                        <div className="space-y-1.5">
+                            {rescheduleRequests.map((item) => (
+                                <div key={item.id_lamaran} className="text-xs text-amber-900 flex items-center justify-between">
+                                    <span>
+                                        <strong>{item.pelamar?.nama_lengkap}</strong> mengajukan jadwal ulang wawancara untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
+                                    </span>
+                                    <Link
+                                        href={route("hrd.kandidat.jadwal_ulang", item.id_lamaran)}
+                                        className="text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap"
+                                    >
+                                        Tinjau Jadwal Ulang →
                                     </Link>
                                 </div>
                             ))}

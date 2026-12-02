@@ -7,25 +7,30 @@ export default function DetailPelamar({ lamaran }) {
     const pelamar = lamaran.pelamar;
     const sosmed = pelamar?.sosial_media || pelamar?.sosialMedia || [];
     
+    const isSuratKeputusan = (jenis = '') => {
+        const j = jenis.trim().toLowerCase();
+        return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
+    };
+
+    const isAdditionalDocType = (jenis = '') => {
+        const j = jenis.trim().toLowerCase();
+        return ['ktp', 'ijazah', 'portofolio', 'skck', 'lainnya'].some(t => j.includes(t));
+    };
+
     // CV / Resume
     const resume = lamaran.dokumen?.find(d => {
+        if (isSuratKeputusan(d.jenis_dokumen)) return false;
         const j = (d.jenis_dokumen || '').toLowerCase();
         return j.includes('cv') || j.includes('resume');
-    }) || lamaran.dokumen?.[0];
+    }) || lamaran.dokumen?.find(d => !isSuratKeputusan(d.jenis_dokumen) && !isAdditionalDocType(d.jenis_dokumen));
 
-    // Dokumen Tambahan (Portofolio, Sertifikat, Ijazah, KTP, dll)
+    // Dokumen Tambahan (Portofolio, Sertifikat, Ijazah, KTP, SKCK, dll)
     const dokumenTambahan = (lamaran.dokumen || []).filter(d => {
-        const j = (d.jenis_dokumen || '').toLowerCase();
-        const isCv = j.includes('cv') || j.includes('resume');
-        const isSk = j.includes('keputusan') || j.includes('sk');
-        return !isCv && !isSk && d.id_dokumen !== resume?.id_dokumen;
+        return !isSuratKeputusan(d.jenis_dokumen) && d.id_dokumen !== resume?.id_dokumen;
     });
 
     // Surat Keputusan (SK) jika sudah diunggah HRD
-    const suratKeputusan = (lamaran.dokumen || []).find(d => {
-        const j = (d.jenis_dokumen || '').toLowerCase();
-        return j.includes('keputusan') || j.includes('sk');
-    });
+    const suratKeputusan = (lamaran.dokumen || []).find(d => isSuratKeputusan(d.jenis_dokumen));
 
     const [isReverting, setIsReverting] = useState(false);
     const [targetRevertStatus, setTargetRevertStatus] = useState('Screening');
@@ -58,6 +63,7 @@ export default function DetailPelamar({ lamaran }) {
             return;
         }
         postSk(route('hrd.kandidat.upload_sk', lamaran.id_lamaran), {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 alert('Surat Keputusan berhasil diunggah!');
@@ -68,11 +74,11 @@ export default function DetailPelamar({ lamaran }) {
     };
 
     const isFinalStatus = ['Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
-    // Jika lamaran berada pada tahap Status Kandidat (Pending / Final / Penawaran selesai)
-    const isStatusKandidatStage = ['Pending', 'Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
+    const isScreeningStage = lamaran.status_lamaran === 'Screening';
+    const isStatusKandidatStage = ['Pending', 'Dokumen', 'Dokumen Tambahan', 'Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
 
     return (
-        <KandidatDetailLayout title="Detail Pelamar" lamaran={lamaran}>
+        <KandidatDetailLayout title={isStatusKandidatStage ? 'Status Kandidat' : 'Detail Pelamar'} lamaran={lamaran}>
             <div className="kandidat-flow">
 
                 {/* Status Banner */}
@@ -383,24 +389,9 @@ export default function DetailPelamar({ lamaran }) {
 
                 {/* ── Action Buttons (HRD 20) ── */}
                 {!isFinalStatus ? (
-                    // Jika di Status Kandidat (Pending), HANYA ADA TOMBOL TERIMA DAN TOLAK (Tanpa tombol atur jadwal wawancara)
-                    isStatusKandidatStage ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <button
-                                onClick={() => handleAction('tolak')}
-                                className="btn-secondary w-full cursor-pointer font-bold tracking-wider"
-                            >
-                                TOLAK
-                            </button>
-                            <button
-                                onClick={() => handleAction('terima')}
-                                className="btn-primary w-full cursor-pointer font-bold tracking-wider"
-                            >
-                                TERIMA
-                            </button>
-                        </div>
-                    ) : (
-                        // Jika di tahap Screening: terdapat pilihan Tolak, Jadwal Wawancara, atau Terima
+                    // Jika di tahap Screening: terdapat pilihan Tolak, Jadwal Wawancara, atau Terima.
+                    // Di Status Kandidat (Pending / pasca-Screening), HANYA ADA TOMBOL TERIMA DAN TOLAK.
+                    isScreeningStage ? (
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <button
                                 onClick={() => handleAction('tolak')}
@@ -414,6 +405,21 @@ export default function DetailPelamar({ lamaran }) {
                             >
                                 ATUR JADWAL WAWANCARA
                             </Link>
+                            <button
+                                onClick={() => handleAction('terima')}
+                                className="btn-primary w-full cursor-pointer font-bold tracking-wider"
+                            >
+                                TERIMA
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                                onClick={() => handleAction('tolak')}
+                                className="btn-secondary w-full cursor-pointer font-bold tracking-wider"
+                            >
+                                TOLAK
+                            </button>
                             <button
                                 onClick={() => handleAction('terima')}
                                 className="btn-primary w-full cursor-pointer font-bold tracking-wider"

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 export default function HRDLogin({ status }) {
+    const [showSuccessModal, setShowSuccessModal] = useState(Boolean(status));
     const { data, setData, post, processing, errors } = useForm({
         email: '',
         kata_sandi: '',
@@ -50,7 +51,7 @@ export default function HRDLogin({ status }) {
                         <div>
                             <div className="flex justify-between items-center mb-1">
                                 <label className="auth-label-dark mb-0">Password</label>
-                                <Link href={route('password.request', { role: 'hrd' })} className="text-xs text-black font-bold hover:underline">
+                                <Link href={route('password.request', { role: 'hrd', fresh: 1 })} className="text-xs text-black font-bold hover:underline">
                                     Lupa Sandi?
                                 </Link>
                             </div>
@@ -82,6 +83,29 @@ export default function HRDLogin({ status }) {
                     </Link>
                 </p>
             </div>
+
+            {showSuccessModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-gray-100">
+                        <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">{status}</h3>
+                        <p className="text-sm text-gray-600 mb-6 leading-relaxed">
+                            Silakan masuk menggunakan email dan kata sandi Anda.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setShowSuccessModal(false)}
+                            className="w-full py-2.5 px-4 bg-black hover:bg-gray-800 text-white font-bold rounded-xl transition shadow-md focus:outline-none"
+                        >
+                            OK
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -482,5 +482,241 @@ class QATestCasesFase6Test extends TestCase
         $response->assertRedirect(route('landing'));
         $response->assertSessionHas('error', 'Anda tidak memiliki hak akses!');
     }
+
+    /**
+     * HRD 20: HRD dapat memindahkan kandidat dari Penawaran ke Status Kandidat (Pending)
+     * dan halaman detail menampilkan Status Kandidat (hanya tombol Terima dan Tolak)
+     */
+    public function test_hrd20_lanjut_status_kandidat_dan_aksi_terima_tolak()
+    {
+        $this->lamaran->update(['status_lamaran' => 'Offer']);
+
+        $moveResponse = $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/lanjut-status-kandidat");
+
+        $moveResponse->assertRedirect(route('hrd.kandidat.detail', $this->lamaran->id_lamaran));
+        $this->assertEquals('Pending', $this->lamaran->fresh()->status_lamaran);
+
+        $detailResponse = $this->actingAs($this->hrd, 'hrd')
+            ->get("/hrd/kandidat/{$this->lamaran->id_lamaran}/detail");
+
+        $detailResponse->assertStatus(200);
+        $detailResponse->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Kandidat/DetailPelamar')
+            ->where('lamaran.status_lamaran', 'Pending')
+        );
+    }
+
+    /**
+     * HRD 21: Dokumen tambahan (termasuk SKCK dan gambar PNG/JPG) muncul di Status Kandidat
+     * dan dapat dibuka / diunduh oleh HRD dengan MIME type yang benar
+     */
+    public function test_hrd21_dokumen_tambahan_muncul_dan_dapat_diakses_hrd()
+    {
+        Storage::fake('local');
+
+        $skckFile = UploadedFile::fake()->create('skck_pelamar.pdf', 120, 'application/pdf');
+        $ktpImage = UploadedFile::fake()->image('ktp_pelamar.png', 200, 200);
+
+        $this->actingAs($this->pelamarAktif, 'pelamar')
+            ->post("/pelamar/applications/{$this->lamaran->id_lamaran}/documents", [
+                'file_dokumen' => $skckFile,
+                'jenis_dokumen' => 'SKCK',
+            ])->assertSessionHas('success');
+
+        $this->actingAs($this->pelamarAktif, 'pelamar')
+            ->post("/pelamar/applications/{$this->lamaran->id_lamaran}/documents", [
+                'file_dokumen' => $ktpImage,
+                'jenis_dokumen' => 'KTP',
+            ])->assertSessionHas('success');
+
+        $detailResponse = $this->actingAs($this->hrd, 'hrd')
+            ->get("/hrd/kandidat/{$this->lamaran->id_lamaran}/detail");
+
+        $detailResponse->assertStatus(200);
+        $detailResponse->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Kandidat/DetailPelamar')
+            ->has('lamaran.dokumen', 2)
+        );
+
+        $ktpDoc = \App\Models\DokumenPelamar::where('id_lamaran', $this->lamaran->id_lamaran)
+            ->where('jenis_dokumen', 'KTP')
+            ->firstOrFail();
+
+        $viewKtp = $this->actingAs($this->hrd, 'hrd')
+            ->get("/hrd/kandidat/dokumen/{$ktpDoc->id_dokumen}/view");
+        $viewKtp->assertOk();
+        $this->assertStringContainsString('image/png', $viewKtp->headers->get('content-type'));
+
+        $downloadKtp = $this->actingAs($this->hrd, 'hrd')
+            ->get("/hrd/kandidat/dokumen/{$ktpDoc->id_dokumen}/download");
+        $downloadKtp->assertOk();
+    }
+
+    /**
+     * HRD 22: Upload SK menolak non-PDF dan pelamar mengunduh SK resmi (bukan SKCK)
+     */
+    public function test_hrd22_sk_pdf_validasi_dan_tidak_tertukar_dengan_skck()
+    {
+        Storage::fake('local');
+
+        // Pelamar unggah SKCK
+        $skckFile = UploadedFile::fake()->create('skck.pdf', 100, 'application/pdf');
+        $this->actingAs($this->pelamarAktif, 'pelamar')
+            ->post("/pelamar/applications/{$this->lamaran->id_lamaran}/documents", [
+                'file_dokumen' => $skckFile,
+                'jenis_dokumen' => 'SKCK',
+            ])->assertSessionHas('success');
+
+        // Upload non-PDF untuk SK harus ditolak
+        $badSk = UploadedFile::fake()->create('sk.png', 100, 'image/png');
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/surat-keputusan", [
+                'file_sk' => $badSk,
+            ])->assertSessionHasErrors(['file_sk']);
+
+        // Upload PDF SK resmi
+        $realSk = UploadedFile::fake()->create('surat_keputusan_resmi.pdf', 150, 'application/pdf');
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/surat-keputusan", [
+                'file_sk' => $realSk,
+            ])->assertSessionHas('success');
+
+        // Pelamar mengunduh SK -> harus mendapatkan file SK resmi, bukan SKCK
+        $download = $this->actingAs($this->pelamarAktif, 'pelamar')
+            ->get("/pelamar/applications/{$this->lamaran->id_lamaran}/surat-keputusan");
+        $download->assertOk();
+        $this->assertStringContainsString('SK_', $download->headers->get('content-disposition'));
+    }
+
+    /**
+     * Pelamar 9: PDF kosong valid (%PDF-1.4 tanpa teks) dan PDF teks tidak relevan harus mendapat skor 0%,
+     * sedangkan PDF dengan teks relevan mendapat skor sesuai isi CV
+     */
+    public function test_pelamar9_pdf_kosong_dan_tidak_relevan_skor_nol_sedangkan_cocok_tinggi()
+    {
+        Storage::fake('local');
+
+        $lowonganDev = Lowongan::create([
+            'id_hrd' => $this->hrd->id_hrd,
+            'posisi' => 'Laravel React Developer',
+            'departemen' => 'Engineering',
+            'lokasi' => 'Bandung',
+            'tipe_pekerjaan' => 'Full-Time',
+            'status_lowongan' => 'Aktif',
+            'gaji_min' => 10000000,
+            'gaji_max' => 16000000,
+            'tanggal_buka' => '2026-09-01',
+            'tanggal_tutup' => '2026-10-01',
+            'deskripsi' => 'Membangun API backend Laravel dan antarmuka React Tailwind.',
+            'kualifikasi' => 'Laravel, React, PHP, MySQL, Tailwind.',
+        ]);
+
+        // 1. Blank PDF dengan metadata PDF lengkap tapi tanpa isi teks halaman
+        $blankPdfBytes = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Producer(Skia/PDF)/Creator(Google Docs)/Resources<<>>>>endobj\nxref\n0 4\n0000000000 65535 f \ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF";
+        $blankPdf = UploadedFile::fake()->createWithContent('cv_blank.pdf', $blankPdfBytes);
+
+        $this->actingAs($this->pelamarBaru, 'pelamar')
+            ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
+                'file_dokumen' => $blankPdf,
+                'jenis_dokumen' => 'CV / Resume',
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $lamaranBlank = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
+            ->where('id_lowongan', $lowonganDev->id_lowongan)
+            ->firstOrFail();
+
+        $this->assertEquals(0.0, (float) $lamaranBlank->skor_kecocokan);
+
+        // 2. PDF dengan isi teks yang tidak relevan (mengandung substring 'ui' dalam 'mengikuti' / 'api' dalam 'tetapi')
+        $lamaranBlank->update(['status_lamaran' => 'Ditolak']);
+        $unrelatedStream = "BT /F1 12 Tf 72 720 Td (Saya suka mengikuti kegiatan tetapi tidak punya keahlian teknis) Tj ET";
+        $unrelatedPdfBytes = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Contents 4 0 R/Parent 2 0 R>>endobj\n4 0 obj<</Length " . strlen($unrelatedStream) . ">>\nstream\n{$unrelatedStream}\nendstream\nendobj\n%%EOF";
+        $unrelatedPdf = UploadedFile::fake()->createWithContent('cv_unrelated.pdf', $unrelatedPdfBytes);
+
+        $this->actingAs($this->pelamarBaru, 'pelamar')
+            ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
+                'file_dokumen' => $unrelatedPdf,
+                'jenis_dokumen' => 'CV / Resume',
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $lamaranUnrelated = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
+            ->where('id_lowongan', $lowonganDev->id_lowongan)
+            ->latest('id_lamaran')
+            ->firstOrFail();
+
+        $this->assertEquals(0.0, (float) $lamaranUnrelated->skor_kecocokan);
+
+        // 3. PDF dengan isi CV yang relevan -> skor tinggi sesuai kecocokan
+        $lamaranUnrelated->update(['status_lamaran' => 'Ditolak']);
+        $goodStream = "BT /F1 12 Tf 72 720 Td (Experienced Laravel React Developer with PHP MySQL Tailwind and API skills) Tj ET";
+        $goodPdfBytes = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Contents 4 0 R/Parent 2 0 R>>endobj\n4 0 obj<</Length " . strlen($goodStream) . ">>\nstream\n{$goodStream}\nendstream\nendobj\n%%EOF";
+        $goodPdf = UploadedFile::fake()->createWithContent('cv_good.pdf', $goodPdfBytes);
+
+        $this->actingAs($this->pelamarBaru, 'pelamar')
+            ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
+                'file_dokumen' => $goodPdf,
+                'jenis_dokumen' => 'CV / Resume',
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $lamaranGood = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
+            ->where('id_lowongan', $lowonganDev->id_lowongan)
+            ->latest('id_lamaran')
+            ->firstOrFail();
+
+        $this->assertGreaterThan(50.0, (float) $lamaranGood->skor_kecocokan);
+    }
+
+    /**
+     * TC53: Pelamar tidak dapat mengajukan lamaran pada lowongan yang sudah ditutup
+     */
+    public function test_tc53_pelamar_tidak_bisa_melamar_lowongan_ditutup()
+    {
+        Storage::fake('local');
+
+        $closedJob = Lowongan::create([
+            'id_hrd' => $this->hrd->id_hrd,
+            'posisi' => 'Closed Job Role',
+            'departemen' => 'Engineering',
+            'lokasi' => 'Jakarta',
+            'tipe_pekerjaan' => 'Full-Time',
+            'status_lowongan' => 'Tutup',
+            'gaji_min' => 5000000,
+            'gaji_max' => 8000000,
+            'tanggal_buka' => '2026-08-01',
+            'tanggal_tutup' => '2026-08-30',
+            'deskripsi' => 'Sudah ditutup.',
+            'kualifikasi' => 'Laravel.',
+        ]);
+
+        $pdfFile = UploadedFile::fake()->create('cv_pelamar.pdf', 100, 'application/pdf');
+
+        $response = $this->actingAs($this->pelamarBaru, 'pelamar')
+            ->post("/pelamar/jobs/{$closedJob->id_lowongan}/apply", [
+                'file_dokumen' => $pdfFile,
+                'jenis_dokumen' => 'CV / Resume',
+            ]);
+
+        $response->assertSessionHasErrors(['closed']);
+        $this->assertDatabaseMissing('lamaran', [
+            'id_pelamar' => $this->pelamarBaru->id_pelamar,
+            'id_lowongan' => $closedJob->id_lowongan,
+        ]);
+    }
+
+    /**
+     * IR25 / TC41: Lanjut ke penawaran setelah wawancara menandai status wawancara Selesai
+     */
+    public function test_tc41_lanjut_penawaran_menandai_wawancara_selesai()
+    {
+        $response = $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/lanjut-penawaran", [
+                'catatan' => 'Kandidat berkompeten dan siap ke tahap penawaran.',
+            ]);
+
+        $response->assertRedirect('/hrd/manajemen-kandidat');
+        $this->assertEquals('Penawaran', $this->lamaran->fresh()->status_lamaran);
+        $this->assertEquals('Selesai', $this->wawancara->fresh()->status_wawancara);
+    }
 }
 

@@ -6,8 +6,10 @@ use App\Models\Lamaran;
 use App\Models\Penawaran;
 use App\Models\JadwalWawancara;
 use App\Models\DokumenPelamar;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class PelamarController extends Controller
@@ -176,12 +178,15 @@ class PelamarController extends Controller
 
         // Check if an uploaded SK file exists in DokumenPelamar
         $skDoc = $lamaran->dokumen->first(function($doc) {
-            $jenis = strtolower($doc->jenis_dokumen);
-            return str_contains($jenis, 'keputusan') || str_contains($jenis, 'sk') || str_contains($jenis, 'surat');
+            $jenis = strtolower(trim($doc->jenis_dokumen ?? ''));
+            return $jenis === 'sk'
+                || str_contains($jenis, 'surat keputusan')
+                || (bool) preg_match('/\bsk\b/i', $jenis);
         });
 
         if ($skDoc) {
             $candidates = [
+                Storage::disk('local')->path($skDoc->path_file),
                 storage_path('app/' . $skDoc->path_file),
                 storage_path('app/public/' . $skDoc->path_file),
                 storage_path('app/private/' . $skDoc->path_file),
@@ -254,7 +259,21 @@ class PelamarController extends Controller
             $data['kata_sandi'] = Hash::make($request->kata_sandi);
         }
 
+        $oldEmail = $pelamar->email;
         $pelamar->update($data);
+
+        // Sinkronkan perubahan ke tabel users jika akun terdaftar di users
+        $user = User::where('email', $oldEmail)->first();
+        if ($user) {
+            $userData = [
+                'name'  => $data['nama_lengkap'],
+                'email' => $data['email'],
+            ];
+            if (isset($data['kata_sandi'])) {
+                $userData['password'] = $data['kata_sandi'];
+            }
+            $user->update($userData);
+        }
 
         return back()->with('success', 'Profil pelamar berhasil diperbarui.');
     }
