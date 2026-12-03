@@ -12,6 +12,15 @@
 
         <!-- Scripts -->
         @routes
+        <script>
+            if (window.Ziggy && window.Ziggy.url) {
+                try {
+                    const ziggyUrl = new URL(window.Ziggy.url);
+                    const basePath = ziggyUrl.pathname === '/' ? '' : ziggyUrl.pathname.replace(/\/$/, '');
+                    window.Ziggy.url = window.location.origin + basePath;
+                } catch (e) {}
+            }
+        </script>
         @viteReactRefresh
         @vite(['resources/js/app.jsx', "resources/js/Pages/{$page['component']}.jsx"])
         @inertiaHead

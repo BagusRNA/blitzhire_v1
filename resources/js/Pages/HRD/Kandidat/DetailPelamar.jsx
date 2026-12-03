@@ -8,12 +8,12 @@ export default function DetailPelamar({ lamaran }) {
     const sosmed = pelamar?.sosial_media || pelamar?.sosialMedia || [];
     
     const isSuratKeputusan = (jenis = '') => {
-        const j = jenis.trim().toLowerCase();
+        const j = String(jenis || '').trim().toLowerCase();
         return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
     };
 
     const isAdditionalDocType = (jenis = '') => {
-        const j = jenis.trim().toLowerCase();
+        const j = String(jenis || '').trim().toLowerCase();
         return ['ktp', 'ijazah', 'portofolio', 'skck', 'lainnya'].some(t => j.includes(t));
     };
 

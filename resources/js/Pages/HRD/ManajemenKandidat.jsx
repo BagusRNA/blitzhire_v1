@@ -110,14 +110,14 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
 
     const getReviewRoute = (item) => {
         if (["Wawancara", "Interview"].includes(item.status_lamaran)) {
-            return route("hrd.kandidat.status_wawancara", item.id_lamaran);
+            return route("hrd.kandidat.status_wawancara", item.id_lamaran, false);
         }
 
         if (isOfferStatus(item.status_lamaran)) {
-            return route("hrd.kandidat.penawaran", item.id_lamaran);
+            return route("hrd.kandidat.penawaran", item.id_lamaran, false);
         }
 
-        return route("hrd.kandidat.detail", item.id_lamaran);
+        return route("hrd.kandidat.detail", item.id_lamaran, false);
     };
 
     const getActionButton = (item, colKey) => {

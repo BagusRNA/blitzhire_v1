@@ -26,7 +26,7 @@ export default function Penawaran({ lamaran }) {
     };
 
     const isSuratKeputusan = (jenis = '') => {
-        const j = jenis.trim().toLowerCase();
+        const j = String(jenis || '').trim().toLowerCase();
         return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
     };
 

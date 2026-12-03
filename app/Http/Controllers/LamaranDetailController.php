@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\JadwalWawancara;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Carbon\Carbon;
@@ -15,14 +16,15 @@ class LamaranDetailController extends Controller
 
     private function getLamaran($id_lamaran)
     {
-        $lamaran = Lamaran::with([
-            'pelamar.sosialMedia',
+        $relations = [
+            Schema::hasTable('sosial_media') ? 'pelamar.sosialMedia' : 'pelamar',
             'lowongan',
             'dokumen',
             'wawancara',
             'penawaran',
-        ])
-        ->findOrFail($id_lamaran);
+        ];
+
+        $lamaran = Lamaran::with($relations)->findOrFail($id_lamaran);
 
         // Jika dokumen pada lamaran ini kosong, cari dokumen terbaru dari pelamar (HRD 6)
         if ($lamaran->dokumen->isEmpty() && $lamaran->pelamar) {
