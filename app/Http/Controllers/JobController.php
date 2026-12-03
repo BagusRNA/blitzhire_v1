@@ -96,10 +96,11 @@ class JobController extends Controller
         }
 
         if ($type !== '' && $type !== 'Semua') {
-            if (in_array(strtolower($type), ['internship', 'internship/pkl', 'magang', 'pkl'])) {
+            if (in_array(strtolower($type), ['internship', 'internship/pkl', 'internship / pkl', 'magang', 'magang / pkl', 'pkl'])) {
                 $query->where(function ($q) {
-                    $q->whereIn('tipe_pekerjaan', ['Internship/PKL', 'Magang / PKL', 'Magang', 'PKL', 'Internship'])
+                    $q->whereIn('tipe_pekerjaan', ['Internship/PKL', 'Internship / PKL', 'Magang / PKL', 'Magang', 'PKL', 'Internship'])
                       ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
+                      ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
                       ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
                 });
             } else {

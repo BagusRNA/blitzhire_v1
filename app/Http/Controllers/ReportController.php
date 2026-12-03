@@ -17,12 +17,16 @@ class ReportController extends Controller
         $status = $request->input('status');
 
         if ($type && $type !== 'Semua') {
-            if (in_array(strtolower($type), ['magang', 'pkl', 'magang / pkl', 'internship', 'internship/pkl'])) {
+            if (in_array(strtolower($type), ['magang', 'pkl', 'magang / pkl', 'internship', 'internship/pkl', 'internship / pkl'])) {
                 $query->whereHas('lowongan', function ($q) {
-                    $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL'])
+                    $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
                         ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
                         ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
                         ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
+                });
+            } elseif (in_array(strtolower($type), ['full-time', 'full time', 'fulltime'])) {
+                $query->whereHas('lowongan', function ($q) {
+                    $q->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime']);
                 });
             } else {
                 $query->whereHas('lowongan', function ($q) use ($type) {

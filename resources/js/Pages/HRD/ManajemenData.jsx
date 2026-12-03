@@ -44,10 +44,10 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     const filteredPelamar = pelamar.filter((item) => {
         if (appliedTipe !== "Semua") {
             const tipe = (item.lowongan?.tipe_pekerjaan ?? "").toLowerCase();
-            if (appliedTipe === "Full-Time" && tipe !== "full-time") return false;
+            if (appliedTipe === "Full-Time" && !["full-time", "full time", "fulltime"].includes(tipe)) return false;
             if (
-                appliedTipe === "Magang / PKL" &&
-                !["magang", "pkl", "magang / pkl", "internship", "internship/pkl"].includes(tipe) &&
+                ["Magang / PKL", "Internship/PKL"].includes(appliedTipe) &&
+                !["magang", "pkl", "magang / pkl", "internship", "internship/pkl", "internship / pkl"].includes(tipe) &&
                 !tipe.includes("intern") &&
                 !tipe.includes("pkl") &&
                 !tipe.includes("magang")
@@ -160,7 +160,7 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                         >
                             <option value="Semua">Semua Tipe Pekerjaan</option>
                             <option value="Full-Time">Full-Time</option>
-                            <option value="Magang / PKL">Magang / PKL</option>
+                            <option value="Magang / PKL">Internship / PKL</option>
                         </select>
 
                         <select

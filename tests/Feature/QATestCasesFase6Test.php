@@ -481,6 +481,16 @@ class QATestCasesFase6Test extends TestCase
 
         $response->assertRedirect(route('landing'));
         $response->assertSessionHas('error', 'Anda tidak memiliki hak akses!');
+
+        $landingResponse = $this->followingRedirects()
+            ->actingAs($this->pelamarAktif, 'pelamar')
+            ->get('/hrd/dashboard');
+
+        $landingResponse->assertStatus(200);
+        $landingResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Public/LandingPage')
+            ->where('flash.error', 'Anda tidak memiliki hak akses!')
+        );
     }
 
     /**

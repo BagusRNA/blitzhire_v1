@@ -18,8 +18,13 @@ class HRDController extends Controller
         // Lowongan stats
         $lowonganQuery = Lowongan::where('status_lowongan', 'Aktif');
         $lowongan_aktif      = (clone $lowonganQuery)->count();
-        $lowongan_fulltime   = (clone $lowonganQuery)->where('tipe_pekerjaan', 'Full-Time')->count();
-        $lowongan_magang     = (clone $lowonganQuery)->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL'])->count();
+        $lowongan_fulltime   = (clone $lowonganQuery)->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime'])->count();
+        $lowongan_magang     = (clone $lowonganQuery)->where(function ($q) {
+            $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
+                ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
+                ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
+                ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
+        })->count();
 
         // Pelamar stats
         $baseQuery = Lamaran::query();

@@ -13,8 +13,13 @@ Route::get('/', function () {
     $stats = [
         'jobs' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->count(),
         'hired' => \App\Models\Lamaran::where('status_lamaran', 'Diterima')->count(),
-        'fulltime' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->where('tipe_pekerjaan', 'Full-Time')->count(),
-        'internship' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship'])->count(),
+        'fulltime' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime'])->count(),
+        'internship' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->where(function ($q) {
+            $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
+                ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
+                ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
+                ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
+        })->count(),
     ];
     $recentJobs = \App\Models\Lowongan::where('status_lowongan', 'Aktif')->latest()->take(3)->get();
     

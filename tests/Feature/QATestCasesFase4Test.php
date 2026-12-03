@@ -221,5 +221,53 @@ class QATestCasesFase4Test extends TestCase
             ->has('laporan', 0)
         );
     }
+
+    /**
+     * IR13 / TC59: Filter tipe Internship/PKL muncul pada laporan wawancara dan manajemen data
+     */
+    public function test_ir13_filter_internship_pkl_muncul_pada_laporan_wawancara()
+    {
+        $lowonganIntern = Lowongan::create([
+            'id_hrd' => $this->hrd->id_hrd,
+            'posisi' => 'QA Engineer Intern',
+            'departemen' => 'QA',
+            'lokasi' => 'Bandung',
+            'tipe_pekerjaan' => 'Internship/PKL',
+            'status_lowongan' => 'Aktif',
+            'gaji_min' => 1500000,
+            'gaji_max' => 2500000,
+            'tanggal_buka' => '2026-09-01',
+            'tanggal_tutup' => '2026-10-01',
+            'deskripsi' => 'Internship QA.',
+            'kualifikasi' => 'Testing.',
+        ]);
+
+        $lamaranIntern = Lamaran::create([
+            'id_pelamar' => $this->pelamar1->id_pelamar,
+            'id_lowongan' => $lowonganIntern->id_lowongan,
+            'tanggal_lamaran' => '2026-09-04',
+            'status_lamaran' => 'Wawancara',
+            'skor_kecocokan' => 90.0,
+        ]);
+
+        JadwalWawancara::create([
+            'id_lamaran' => $lamaranIntern->id_lamaran,
+            'tanggal_wawancara' => '2026-09-18 10:00:00',
+            'lokasi' => 'Zoom',
+            'interviewer' => 'QA Lead',
+            'status_wawancara' => 'Terjadwal',
+            'format_wawancara' => 'Online',
+        ]);
+
+        $response = $this->actingAs($this->hrd, 'hrd')
+            ->get('/hrd/laporan/wawancara?type=Magang / PKL');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Laporan/Wawancara')
+            ->has('laporan', 1)
+            ->where('laporan.0.lowongan.tipe_pekerjaan', 'Internship/PKL')
+        );
+    }
 }
 
