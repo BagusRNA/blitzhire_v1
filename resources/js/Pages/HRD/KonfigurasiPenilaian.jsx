@@ -257,14 +257,14 @@ export default function KonfigurasiPenilaian({
                                                     })
                                                 }
                                                 onKeyDown={(e) => {
-                                                    // Simpan otomatis kata kunci saat Enter atau Spasi ditekan (HRD 12)
-                                                    if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+                                                    // HRD 26: Izinkan spasi untuk kata kunci multi-kata (mis. "SISTEM INFORMASI"); tambah chip hanya saat Enter
+                                                    if (e.key === 'Enter') {
                                                         e.preventDefault();
                                                         handleAddChip(idx);
                                                     }
                                                 }}
                                                 placeholder="+ Kata Kunci"
-                                                className="border border-gray-300 rounded px-2 py-1 text-xs w-28 bg-white focus:outline-none focus:ring-1 focus:ring-black"
+                                                className="border border-gray-300 rounded px-2 py-1 text-xs w-36 bg-white focus:outline-none focus:ring-1 focus:ring-black"
                                             />
                                             <button
                                                 type="button"

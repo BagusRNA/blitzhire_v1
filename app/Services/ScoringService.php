@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\Konfigurasi;
+use Illuminate\Support\Facades\Storage;
 
 class ScoringService
 {
@@ -29,23 +30,34 @@ class ScoringService
         $text = '';
 
         // Check for PDF stream blocks and extract text operators (Tj / TJ / ' / ")
-        if (preg_match_all('#stream[\r\n]+(.*?)[\r\n]*endstream#s', $content, $matches)) {
+        if (preg_match_all('#stream(?:\r\n|\n|\r)(.*?)(?:\r\n|\n|\r)?endstream#s', $content, $matches)) {
             foreach ($matches[1] as $stream) {
                 $data = $stream;
+                $decompressed = false;
                 $uncompressed = @gzuncompress($stream);
                 if ($uncompressed !== false) {
                     $data = $uncompressed;
+                    $decompressed = true;
                 } else {
                     $inflated = @gzinflate($stream);
                     if ($inflated !== false) {
                         $data = $inflated;
+                        $decompressed = true;
                     }
+                }
+
+                // Skip binary streams (e.g. embedded images/fonts) that do not contain PDF text blocks
+                if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $data) && !str_contains($data, 'BT')) {
+                    continue;
                 }
 
                 // Extract literal string operators: (text) Tj, (text) ', (text) "
                 if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $data, $textMatches)) {
                     foreach ($textMatches[1] as $rawStr) {
-                        $text .= ' ' . $this->unescapePdfString($rawStr);
+                        $decoded = $this->unescapePdfString($rawStr);
+                        if ($decoded !== '') {
+                            $text .= ' ' . $decoded;
+                        }
                     }
                 }
 
@@ -54,7 +66,10 @@ class ScoringService
                     foreach ($arrayMatches[1] as $arr) {
                         if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)#s', $arr, $subMatches)) {
                             foreach ($subMatches[1] as $rawStr) {
-                                $text .= ' ' . $this->unescapePdfString($rawStr);
+                                $decoded = $this->unescapePdfString($rawStr);
+                                if ($decoded !== '') {
+                                    $text .= ' ' . $decoded;
+                                }
                             }
                         }
                     }
@@ -91,8 +106,11 @@ class ScoringService
             $str
         );
 
-        // Strip UTF-16BE BOM prefix if present after null-byte removal
-        return ltrim($clean, "\xFE\xFF");
+        // Strip UTF-16BE BOM prefix and non-printable control characters
+        $clean = ltrim($clean, "\xFE\xFF");
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $clean);
+
+        return trim($clean);
     }
 
     /**
@@ -162,7 +180,7 @@ class ScoringService
             }
         }
 
-        // 4. Dari Konfigurasi Kata Kunci HRD jika ada
+        // 4. Dari Konfigurasi Kata Kunci HRD (DB + konfigurasi_penilaian.json) jika ada
         $konfigurasi = Konfigurasi::where('id_lowongan', $lowongan->id_lowongan)->first();
         if ($konfigurasi) {
             $kategoriList = $konfigurasi->kategori()->with('kataKunci')->get();
@@ -171,6 +189,20 @@ class ScoringService
                     $kWord = strtolower(trim($kk->kata_kunci));
                     if (!empty($kWord)) {
                         $keywords[] = $kWord;
+                    }
+                }
+            }
+        }
+
+        if (Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
+            $savedConfig = json_decode(Storage::disk('local')->get('konfigurasi_penilaian.json'), true);
+            if (!empty($savedConfig['categories']) && is_array($savedConfig['categories'])) {
+                foreach ($savedConfig['categories'] as $cat) {
+                    foreach ($cat['chips'] ?? [] as $chip) {
+                        $chipWord = strtolower(trim((string) $chip));
+                        if (!empty($chipWord)) {
+                            $keywords[] = $chipWord;
+                        }
                     }
                 }
             }

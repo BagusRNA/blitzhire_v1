@@ -4,18 +4,29 @@ import Header from '@/Components/Header';
 import Footer from '@/Components/Footer';
 import PelamarModal from '@/Components/PelamarModal';
 
-export default function JobShow({ job, hasActiveApplication = false }) {
+export default function JobShow({ job, hasActiveApplication = false, pelamarSosialMedia = [] }) {
     const { auth, flash = {} } = usePage().props;
     const isHRD = Boolean(auth?.user && ('id_hrd' in auth.user || auth.user.role === 'hrd'));
     const pelamar = auth?.user && 'id_pelamar' in auth.user ? auth.user : null;
     const [isApplying, setIsApplying] = useState(false);
-    
+
+    const buildInitialSosmed = () => {
+        if (Array.isArray(pelamarSosialMedia) && pelamarSosialMedia.length > 0) {
+            return pelamarSosialMedia.map((s) => ({
+                platform: s.platform || 'LinkedIn',
+                link_sosmed: s.link_sosmed || '',
+            }));
+        }
+        return [{ platform: 'LinkedIn', link_sosmed: '' }];
+    };
+
     const { data, setData, post, processing, errors, reset } = useForm({
         nama: pelamar?.nama_lengkap ?? '',
         email: pelamar?.email ?? '',
         nomor_telepon: pelamar?.nomor_hp ?? '',
         alamat: pelamar?.alamat ?? '',
         domisili: pelamar?.alamat ?? '',
+        sosial_media: buildInitialSosmed(),
         jenis_dokumen: 'CV / Resume',
         file_dokumen: null
     });
@@ -49,8 +60,28 @@ export default function JobShow({ job, hasActiveApplication = false }) {
             nomor_telepon: pelamar.nomor_hp || '',
             alamat: pelamar.alamat || '',
             domisili: pelamar.alamat || '',
+            sosial_media: buildInitialSosmed(),
         }));
         setIsApplying(true);
+    };
+
+    const handleAddSocialMedia = () => {
+        setData('sosial_media', [
+            ...(data.sosial_media || []),
+            { platform: 'GitHub', link_sosmed: '' },
+        ]);
+    };
+
+    const handleRemoveSocialMedia = (index) => {
+        const list = [...(data.sosial_media || [])];
+        list.splice(index, 1);
+        setData('sosial_media', list.length > 0 ? list : [{ platform: 'LinkedIn', link_sosmed: '' }]);
+    };
+
+    const handleChangeSocialMedia = (index, field, value) => {
+        const list = [...(data.sosial_media || [])];
+        list[index] = { ...list[index], [field]: value };
+        setData('sosial_media', list);
     };
 
     const submitApplication = (e) => {
@@ -236,6 +267,62 @@ export default function JobShow({ job, hasActiveApplication = false }) {
                         />
                         {errors.domisili && <p className="form-error-base">{errors.domisili}</p>}
                     </div>
+
+                    {/* Input Link Social Media Pelamar (Pelamar 12) */}
+                    <div className="form-group">
+                        <div className="flex items-center justify-between mb-1">
+                            <label className="form-label-base mb-0">Link Social Media</label>
+                            <button
+                                type="button"
+                                onClick={handleAddSocialMedia}
+                                className="text-[11px] font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+                            >
+                                + Tambah Link
+                            </button>
+                        </div>
+                        <div className="space-y-2">
+                            {(data.sosial_media || []).map((sm, idx) => (
+                                <div key={idx} className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <select
+                                            className="form-select-base w-36 shrink-0"
+                                            value={sm.platform}
+                                            onChange={(e) => handleChangeSocialMedia(idx, 'platform', e.target.value)}
+                                        >
+                                            <option value="LinkedIn">LinkedIn</option>
+                                            <option value="GitHub">GitHub</option>
+                                            <option value="Portfolio">Portfolio</option>
+                                            <option value="Instagram">Instagram</option>
+                                            <option value="X / Twitter">X / Twitter</option>
+                                            <option value="TikTok">TikTok</option>
+                                            <option value="Lainnya">Lainnya</option>
+                                        </select>
+                                        <input
+                                            type="text"
+                                            placeholder="https://linkedin.com/in/username"
+                                            className="form-input-base flex-1"
+                                            value={sm.link_sosmed}
+                                            onChange={(e) => handleChangeSocialMedia(idx, 'link_sosmed', e.target.value)}
+                                        />
+                                        {(data.sosial_media || []).length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveSocialMedia(idx)}
+                                                className="px-2 py-1.5 text-xs font-bold text-gray-500 hover:text-red-600 cursor-pointer"
+                                                title="Hapus link"
+                                            >
+                                                ✕
+                                            </button>
+                                        )}
+                                    </div>
+                                    {errors[`sosial_media.${idx}.link_sosmed`] && (
+                                        <p className="form-error-base">{errors[`sosial_media.${idx}.link_sosmed`]}</p>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
                     <div className="form-group">
                         <label className="form-label-base">Document Type</label>
                         <input 

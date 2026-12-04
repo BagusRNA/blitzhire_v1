@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import HRDLayout from '@/Layouts/HRDLayout';
 
-export default function EditLowongan({ lowongan = null, isEdit = false }) {
+export default function EditLowongan({ lowongan = null, isEdit = false, atsConfig = null }) {
     // Current wizard step: 1, 2, or 3
     const [currentStep, setCurrentStep] = useState(1);
     const [step1Errors, setStep1Errors] = useState({});
@@ -106,10 +106,10 @@ export default function EditLowongan({ lowongan = null, isEdit = false }) {
         }
     };
 
-    // Calculate active keyword approximation
-    const activeKeywordsCount = data.kualifikasi
-        ? data.kualifikasi.split('\n').filter((l) => l.trim().length > 0).length + 8
-        : 12;
+    // Jumlah keyword & threshold sesuai Konfigurasi Penilaian yang tersimpan (HRD 28)
+    const minScreeningDisplay = atsConfig?.min_screening ?? '60%';
+    const autoRejectDisplay = atsConfig?.auto_reject ?? '40%';
+    const activeKeywordsCount = atsConfig?.active_keywords_count ?? 18;
 
     return (
         <HRDLayout title={isEdit ? 'Edit Lowongan' : 'Buka Lowongan'}>
@@ -586,15 +586,15 @@ export default function EditLowongan({ lowongan = null, isEdit = false }) {
                             <div className="hrd-wizard-section-line"></div>
                         </div>
 
-                        {/* ATS Stats Grid (60% SKOR MINIMUM | 40% AUTO REJECT | XX Keyword) */}
+                        {/* ATS Stats Grid (Sesuai Konfigurasi Penilaian tersimpan) */}
                         <div className="hrd-ats-section-card">
                             <div className="hrd-ats-grid-3col">
                                 <div className="hrd-ats-metric">
-                                    <div className="hrd-ats-number">60%</div>
+                                    <div className="hrd-ats-number">{minScreeningDisplay}</div>
                                     <div className="hrd-ats-sub">SKOR MINIMUM</div>
                                 </div>
                                 <div className="hrd-ats-metric">
-                                    <div className="hrd-ats-number">40%</div>
+                                    <div className="hrd-ats-number">{autoRejectDisplay}</div>
                                     <div className="hrd-ats-sub">
                                         AUTO REJECT DI BAWAH
                                     </div>

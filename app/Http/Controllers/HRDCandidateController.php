@@ -49,7 +49,7 @@ class HRDCandidateController extends Controller
             'tanggal_wawancara' => 'required|date',
             'lokasi'            => 'nullable|string|max:150',
             'interviewer'       => 'required|string|max:100',
-            'format_wawancara'  => 'required|in:Online,Offline',
+            'format_wawancara'  => 'required|in:Online',
             'link_meeting'      => 'nullable|max:225',
             'catatan'           => 'nullable|string',
         ]);

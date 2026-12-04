@@ -69,7 +69,7 @@ class LamaranDetailController extends Controller
             'tanggal_wawancara' => 'required|date',
             'link_meeting'      => 'nullable|string|max:225',
             'lokasi'            => 'nullable|string|max:150',
-            'format_wawancara'  => 'required|in:Online,Offline',
+            'format_wawancara'  => 'required|in:Online',
             'interviewer'       => 'nullable|string|max:100',
         ]);
 
@@ -156,7 +156,7 @@ class LamaranDetailController extends Controller
         $request->validate([
             'tanggal_wawancara' => 'required',
             'link_meeting'      => 'nullable|string|max:225',
-            'format_wawancara'  => 'nullable|in:Online,Offline',
+            'format_wawancara'  => 'nullable|in:Online',
             'alasan_hrd'        => 'nullable|string|max:500',
         ]);
 

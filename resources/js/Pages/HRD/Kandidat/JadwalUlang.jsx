@@ -25,7 +25,7 @@ export default function JadwalUlang({ lamaran, jadwalTerakhir, pengajuanPelamar,
     const { data, setData, post, processing, errors } = useForm({
         tanggal_wawancara: getInitialDateTime(),
         link_meeting: jadwalTerakhir?.link_meeting ?? '',
-        format_wawancara: jadwalTerakhir?.format_wawancara ?? 'Online',
+        format_wawancara: 'Online',
         alasan_hrd: '',
     });
 

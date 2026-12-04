@@ -98,21 +98,30 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     const confirmDelete = () => {
         if (!deleteTargetId) return;
 
+        $deletedId = deleteTargetId;
         router.delete(route("hrd.manajemen-data.destroy", deleteTargetId), {
             preserveScroll: true,
             onSuccess: () => {
+                setSelectedIds((prev) => prev.filter((id) => id !== deletedId));
                 closeDeleteModal();
                 alert("Data berhasil dihapus!");
             },
         });
     };
 
-    // Reports with active filter query params (IR12, IR13, IR14 & HRD 11)
+    const selectedFilteredIds = selectedIds.filter((id) =>
+        filteredPelamar.some((p) => p.id_lamaran === id)
+    );
+
+    // Reports with active filter query params & selected checkbox rows (IR12-IR14, HRD 11, HRD 27)
     const printLaporan = (type) => {
         const params = new URLSearchParams();
         params.append("format", "print");
         if (appliedTipe !== "Semua") params.append("type", appliedTipe);
         if (appliedStatus !== "Semua") params.append("status", appliedStatus);
+        if (selectedFilteredIds.length > 0) {
+            params.append("ids", selectedFilteredIds.join(","));
+        }
         window.open(`/hrd/laporan/${type}?${params.toString()}`, "_blank");
     };
 
@@ -197,15 +206,37 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                     </div>
                 </div>
 
-                {/* Filter info indicator */}
-                {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
-                    <div className="mb-3 text-xs text-gray-600 bg-gray-100 p-2 rounded flex items-center justify-between">
-                        <span>
-                            Filter Aktif: Tipe = <strong>{appliedTipe}</strong> | Status = <strong>{appliedStatus}</strong> (Ditemukan: {filteredPelamar.length} data)
-                        </span>
-                        <button onClick={handleResetFilter} className="text-blue-600 hover:underline text-xs">
-                            Hapus Filter
-                        </button>
+                {/* Filter & selection info indicator */}
+                {(appliedTipe !== "Semua" || appliedStatus !== "Semua" || selectedFilteredIds.length > 0) && (
+                    <div className="mb-3 text-xs text-gray-600 bg-gray-100 p-2 rounded flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                            {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
+                                <span>
+                                    Filter Aktif: Tipe = <strong>{appliedTipe}</strong> | Status = <strong>{appliedStatus}</strong> (Ditemukan: {filteredPelamar.length} data)
+                                </span>
+                            )}
+                            {selectedFilteredIds.length > 0 && (
+                                <span className="text-orange-700 font-semibold">
+                                    ✓ {selectedFilteredIds.length} data dipilih untuk dicetak
+                                </span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-3">
+                            {selectedFilteredIds.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="text-gray-600 hover:text-black hover:underline text-xs cursor-pointer"
+                                >
+                                    Batal Pilih
+                                </button>
+                            )}
+                            {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
+                                <button onClick={handleResetFilter} className="text-blue-600 hover:underline text-xs cursor-pointer">
+                                    Hapus Filter
+                                </button>
+                            )}
+                        </div>
                     </div>
                 )}
 

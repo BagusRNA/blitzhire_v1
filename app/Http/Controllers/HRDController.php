@@ -115,7 +115,7 @@ class HRDController extends Controller
         return back()->with('success', 'Data pelamar berhasil dihapus.');
     }
 
-    public function konfigurasiPenilaian()
+    public static function getSavedKonfigurasiData(): array
     {
         $thresholds = [
             ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => '60%'],
@@ -138,9 +138,43 @@ class HRDController extends Controller
             }
         }
 
-        return Inertia::render('HRD/KonfigurasiPenilaian', [
+        $activeKeywordsCount = 0;
+        foreach ($categories as $cat) {
+            if (!empty($cat['chips']) && is_array($cat['chips'])) {
+                $activeKeywordsCount += count(array_filter($cat['chips'], fn ($c) => trim((string) $c) !== ''));
+            }
+        }
+
+        $thresholdMap = [];
+        foreach ($thresholds as $t) {
+            if (!empty($t['key'])) {
+                $val = trim((string) ($t['value'] ?? ''));
+                if ($val !== '' && !str_ends_with($val, '%')) {
+                    $val .= '%';
+                }
+                $thresholdMap[$t['key']] = $val;
+            }
+        }
+
+        return [
             'thresholds' => $thresholds,
             'categories' => $categories,
+            'atsSummary' => [
+                'min_screening' => $thresholdMap['min_screening'] ?? '60%',
+                'auto_reject' => $thresholdMap['auto_reject'] ?? '40%',
+                'auto_pass' => $thresholdMap['auto_pass'] ?? '85%',
+                'active_keywords_count' => $activeKeywordsCount,
+            ],
+        ];
+    }
+
+    public function konfigurasiPenilaian()
+    {
+        $config = self::getSavedKonfigurasiData();
+
+        return Inertia::render('HRD/KonfigurasiPenilaian', [
+            'thresholds' => $config['thresholds'],
+            'categories' => $config['categories'],
         ]);
     }
 

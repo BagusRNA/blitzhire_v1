@@ -190,19 +190,14 @@ export default function Penawaran({ lamaran }) {
                                     </div>
                                     <div className="kandidat-doc-actions flex items-center gap-2">
                                         <a
-                                            href={route('hrd.kandidat.dokumen.view', doc.id_dokumen)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="btn-secondary-sm text-xs cursor-pointer"
-                                        >
-                                            LIHAT DOKUMEN
-                                        </a>
-                                        <a
                                             href={route('hrd.kandidat.dokumen.download', doc.id_dokumen)}
                                             download
-                                            className="btn-primary-sm text-xs cursor-pointer"
+                                            className="btn-primary-sm text-xs flex items-center gap-1 cursor-pointer"
                                         >
-                                            UNDUH
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                            </svg>
+                                            UNDUH DOKUMEN
                                         </a>
                                     </div>
                                 </div>

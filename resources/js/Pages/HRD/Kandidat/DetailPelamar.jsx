@@ -170,9 +170,8 @@ export default function DetailPelamar({ lamaran }) {
                             ))
                         ) : (
                             <div className="kandidat-sosmed-item">
-                                <span className="form-label-base mb-0">LinkedIn</span>
-                                <span className="text-xs text-gray-500 font-mono">
-                                    https://linkedin.com/in/{pelamar?.nama_lengkap ? pelamar.nama_lengkap.toLowerCase().replace(/\s+/g, '-') : 'kandidat'}
+                                <span className="text-xs text-gray-500 italic">
+                                    Belum ada link media sosial yang dicantumkan.
                                 </span>
                             </div>
                         )}
@@ -190,14 +189,6 @@ export default function DetailPelamar({ lamaran }) {
                                     </span>
                                 </div>
                                 <div className="kandidat-doc-actions">
-                                    <a
-                                        href={route('hrd.kandidat.dokumen.view', resume.id_dokumen)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="btn-secondary-sm cursor-pointer"
-                                    >
-                                        LIHAT CV
-                                    </a>
                                     <a
                                         href={route('hrd.kandidat.dokumen.download', resume.id_dokumen)}
                                         download
@@ -247,14 +238,6 @@ export default function DetailPelamar({ lamaran }) {
                                     </div>
                                     <div className="kandidat-doc-actions flex items-center gap-2">
                                         <a
-                                            href={route('hrd.kandidat.dokumen.view', doc.id_dokumen)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="btn-secondary-sm text-xs cursor-pointer"
-                                        >
-                                            LIHAT DOKUMEN
-                                        </a>
-                                        <a
                                             href={route('hrd.kandidat.dokumen.download', doc.id_dokumen)}
                                             download
                                             className="btn-primary-sm text-xs flex items-center gap-1 cursor-pointer"
@@ -262,7 +245,7 @@ export default function DetailPelamar({ lamaran }) {
                                             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
                                                 <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
                                             </svg>
-                                            UNDUH
+                                            UNDUH DOKUMEN
                                         </a>
                                     </div>
                                 </div>
@@ -306,14 +289,6 @@ export default function DetailPelamar({ lamaran }) {
                                 </div>
                             </div>
                             <div className="kandidat-doc-actions flex items-center gap-2">
-                                <a
-                                    href={route('hrd.kandidat.dokumen.view', suratKeputusan.id_dokumen)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="btn-secondary-sm text-xs cursor-pointer"
-                                >
-                                    LIHAT SK
-                                </a>
                                 <a
                                     href={route('hrd.kandidat.dokumen.download', suratKeputusan.id_dokumen)}
                                     download

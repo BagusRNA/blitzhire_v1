@@ -558,17 +558,13 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="form-label-base">Format</label>
-                            <select
+                            <input
                                 id="schedule-format"
-                                className="form-select-base"
+                                type="text"
+                                className="form-input-readonly"
                                 value={data.format_wawancara}
-                                onChange={(e) =>
-                                    setData("format_wawancara", e.target.value)
-                                }
-                            >
-                                <option value="Online">Online</option>
-                                <option value="Offline">Offline</option>
-                            </select>
+                                readOnly
+                            />
                         </div>
                         <div>
                             <label className="form-label-base">
@@ -593,39 +589,24 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                         </div>
                     </div>
 
-                    {/* Location / Meeting Link */}
+                    {/* Meeting Link (Wawancara Online Only - HRD 24) */}
                     <div>
                         <label className="form-label-base">
-                            {data.format_wawancara === "Online"
-                                ? "Meeting Link"
-                                : "Location"}
+                            Meeting Link
                         </label>
-                        {data.format_wawancara === "Online" ? (
-                            <input
-                                id="schedule-link"
-                                type="text"
-                                className="form-input-base"
-                                value={data.link_meeting}
-                                placeholder="https://meet.google.com/..."
-                                onChange={(e) =>
-                                    setData("link_meeting", e.target.value)
-                                }
-                            />
-                        ) : (
-                            <input
-                                id="schedule-lokasi"
-                                type="text"
-                                className="form-input-base"
-                                value={data.lokasi}
-                                placeholder="Alamat / gedung"
-                                onChange={(e) =>
-                                    setData("lokasi", e.target.value)
-                                }
-                            />
-                        )}
-                        {(errors.link_meeting || errors.lokasi) && (
+                        <input
+                            id="schedule-link"
+                            type="text"
+                            className="form-input-base"
+                            value={data.link_meeting}
+                            placeholder="https://meet.google.com/..."
+                            onChange={(e) =>
+                                setData("link_meeting", e.target.value)
+                            }
+                        />
+                        {errors.link_meeting && (
                             <span className="form-error-base">
-                                {errors.link_meeting ?? errors.lokasi}
+                                {errors.link_meeting}
                             </span>
                         )}
                     </div>

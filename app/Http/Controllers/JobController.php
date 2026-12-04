@@ -61,16 +61,24 @@ class JobController extends Controller
 
         $pelamarId = auth('pelamar')->id();
         $hasActiveApplication = false;
+        $pelamarSosialMedia = [];
         if ($pelamarId) {
             $hasActiveApplication = \App\Models\Lamaran::where('id_pelamar', $pelamarId)
                 ->where('id_lowongan', $id_lowongan)
                 ->whereNotIn('status_lamaran', ['Ditolak'])
                 ->exists();
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('sosial_media')) {
+                $pelamarSosialMedia = \App\Models\SosialMedia::where('id_pelamar', $pelamarId)
+                    ->get(['id_sosmed', 'platform', 'link_sosmed'])
+                    ->toArray();
+            }
         }
 
         return Inertia::render('Jobs/Show', [
             'job' => $job,
             'hasActiveApplication' => $hasActiveApplication,
+            'pelamarSosialMedia' => $pelamarSosialMedia,
         ]);
     }
 
@@ -122,9 +130,12 @@ class JobController extends Controller
 
     public function create()
     {
+        $config = HRDController::getSavedKonfigurasiData();
+
         return Inertia::render('HRD/EditLowongan', [
             'lowongan' => null,
             'isEdit' => false,
+            'atsConfig' => $config['atsSummary'],
         ]);
     }
 
@@ -170,13 +181,14 @@ class JobController extends Controller
 
         // Optional default ATS configuration
         try {
+            $atsSummary = HRDController::getSavedKonfigurasiData()['atsSummary'];
             \App\Models\Konfigurasi::firstOrCreate(
                 ['id_lowongan' => $job->id_lowongan],
                 [
                     'id_konfigurasi' => (string) \Illuminate\Support\Str::uuid(),
-                    'Skor_lolos_otomatis' => 80,
-                    'Skor_min' => 60,
-                    'Skor_gagal_otomatis' => 40,
+                    'Skor_lolos_otomatis' => (int) str_replace('%', '', $atsSummary['auto_pass'] ?? '85'),
+                    'Skor_min' => (int) str_replace('%', '', $atsSummary['min_screening'] ?? '60'),
+                    'Skor_gagal_otomatis' => (int) str_replace('%', '', $atsSummary['auto_reject'] ?? '40'),
                 ]
             );
         } catch (\Throwable $e) {
@@ -190,10 +202,12 @@ class JobController extends Controller
     public function edit($id_lowongan)
     {
         $lowongan = Lowongan::where('id_lowongan', $id_lowongan)->firstOrFail();
+        $config = HRDController::getSavedKonfigurasiData();
 
         return Inertia::render('HRD/EditLowongan', [
             'lowongan' => $lowongan,
             'isEdit' => true,
+            'atsConfig' => $config['atsSummary'],
         ]);
     }
 

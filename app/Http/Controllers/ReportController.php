@@ -15,6 +15,19 @@ class ReportController extends Controller
     {
         $type = $request->input('type', $request->input('tipe'));
         $status = $request->input('status');
+        $idsInput = $request->input('ids');
+        $selectedIds = [];
+
+        if (!empty($idsInput)) {
+            $rawIds = is_array($idsInput) ? $idsInput : explode(',', (string) $idsInput);
+            $selectedIds = array_values(array_filter(
+                array_map(fn ($id) => is_numeric(trim((string) $id)) ? (int) trim((string) $id) : null, $rawIds),
+                fn ($id) => $id !== null && $id > 0
+            ));
+            if (!empty($selectedIds)) {
+                $query->whereIn('id_lamaran', $selectedIds);
+            }
+        }
 
         if ($type && $type !== 'Semua') {
             if (in_array(strtolower($type), ['magang', 'pkl', 'magang / pkl', 'internship', 'internship/pkl', 'internship / pkl'])) {

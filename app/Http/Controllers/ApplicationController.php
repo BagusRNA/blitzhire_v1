@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\DokumenPelamar;
+use App\Models\SosialMedia;
 use App\Services\ScoringService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
@@ -29,6 +31,11 @@ class ApplicationController extends Controller
             'email' => 'sometimes|required|email|max:255',
             'nomor_telepon' => 'sometimes|required|string|max:30',
             'alamat' => 'sometimes|required|string',
+            'sosial_media' => 'nullable|array|max:10',
+            'sosial_media.*.platform' => 'nullable|string|max:50',
+            'sosial_media.*.link_sosmed' => 'nullable|string|max:255',
+            'platform' => 'nullable|string|max:50',
+            'link_sosmed' => 'nullable|string|max:255',
             'file_dokumen' => 'required|file|mimes:pdf|max:5120', // max 5MB
             'jenis_dokumen' => 'required|string|max:100'
         ], [
@@ -40,6 +47,38 @@ class ApplicationController extends Controller
             'file_dokumen.mimes' => 'Format file tidak tepat! Harap unggah berkas berformat PDF.',
             'file_dokumen.required' => 'CV wajib diunggah.',
         ]);
+
+        // Validasi dan normalisasi input link social media (Pelamar 12)
+        $socialEntries = [];
+        $rawSocials = $request->input('sosial_media', []);
+        if (empty($rawSocials) && $request->filled('link_sosmed')) {
+            $rawSocials = [[
+                'platform' => $request->input('platform', 'LinkedIn'),
+                'link_sosmed' => $request->input('link_sosmed'),
+            ]];
+        }
+
+        if (is_array($rawSocials)) {
+            foreach ($rawSocials as $idx => $item) {
+                $link = trim((string) ($item['link_sosmed'] ?? ''));
+                if ($link === '') {
+                    continue;
+                }
+                if (!preg_match('#^https?://#i', $link)) {
+                    $link = 'https://' . ltrim($link, '/');
+                }
+                if (!filter_var($link, FILTER_VALIDATE_URL)) {
+                    return back()->withErrors([
+                        "sosial_media.{$idx}.link_sosmed" => 'Format link social media tidak valid.',
+                    ])->withInput();
+                }
+                $platform = trim((string) ($item['platform'] ?? 'LinkedIn')) ?: 'LinkedIn';
+                $socialEntries[] = [
+                    'platform' => $platform,
+                    'link_sosmed' => $link,
+                ];
+            }
+        }
 
         $pelamarId = auth('pelamar')->id();
 
@@ -53,6 +92,21 @@ class ApplicationController extends Controller
             return back()->withErrors([
                 'duplicate' => 'Anda sudah melamar ke lowongan ini dan lamaran sedang diproses oleh HRD.'
             ])->with('error', 'Anda sudah melamar ke lowongan ini dan lamaran sedang diproses oleh HRD.');
+        }
+
+        // Simpan atau perbarui link social media pelamar (Pelamar 12)
+        if ($pelamarId && !empty($socialEntries) && Schema::hasTable('sosial_media')) {
+            foreach ($socialEntries as $entry) {
+                SosialMedia::updateOrCreate(
+                    [
+                        'id_pelamar' => $pelamarId,
+                        'platform' => $entry['platform'],
+                    ],
+                    [
+                        'link_sosmed' => $entry['link_sosmed'],
+                    ]
+                );
+            }
         }
 
         // 1. Create Application (Lamaran)

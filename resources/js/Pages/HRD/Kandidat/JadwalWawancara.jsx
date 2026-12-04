@@ -62,23 +62,21 @@ export default function JadwalWawancara({ lamaran }) {
 
                         <div className="form-group">
                             <label className="form-label-base">Format Wawancara</label>
-                            <select
-                                className="form-select-base"
+                            <input
+                                type="text"
+                                className="form-input-readonly"
                                 value={data.format_wawancara}
-                                onChange={e => setData('format_wawancara', e.target.value)}
-                            >
-                                <option value="Online">Online</option>
-                                <option value="Offline">Offline</option>
-                            </select>
+                                readOnly
+                            />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="form-group">
-                            <label className="form-label-base">Lokasi (Zoom / Ruang Rapat)</label>
+                            <label className="form-label-base">Platform Meeting (Zoom / Google Meet)</label>
                             <input
                                 type="text"
-                                placeholder="Zoom / Kantor Pusat"
+                                placeholder="Zoom / Google Meet"
                                 className="form-input-base"
                                 value={data.lokasi}
                                 onChange={e => setData('lokasi', e.target.value)}
