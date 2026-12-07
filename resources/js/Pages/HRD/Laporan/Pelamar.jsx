@@ -1,7 +1,13 @@
 import React, { useEffect } from "react";
 import { Head, Link } from "@inertiajs/react";
 
-export default function LaporanPelamar({ laporan = [] }) {
+export default function LaporanPelamar({ laporan = [], filters = {} }) {
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const bulanText = filters?.bulan && filters.bulan !== 'Semua' ? (monthNames[Number(filters.bulan) - 1] || filters.bulan) : 'Semua Bulan';
+    const tahunText = filters?.tahun && filters.tahun !== 'Semua' ? filters.tahun : 'Semua Tahun';
+    const periodeText = (filters?.bulan && filters.bulan !== 'Semua') || (filters?.tahun && filters.tahun !== 'Semua')
+        ? `${bulanText} ${tahunText}`
+        : 'Semua Periode';
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get("format") === "print") {
@@ -67,7 +73,7 @@ export default function LaporanPelamar({ laporan = [] }) {
                 {/* Meta details */}
                 <div className="mb-4 text-xs text-gray-600 flex justify-between">
                     <span>Total Pelamar: <strong>{laporan.length} orang</strong></span>
-                    <span>Status: <strong>Semua Tahapan</strong></span>
+                    <span>Periode: <strong>{periodeText}</strong> | Status: <strong>{filters?.status && filters.status !== 'Semua' ? filters.status : 'Semua Tahapan'}</strong></span>
                 </div>
 
                 {/* Table */}

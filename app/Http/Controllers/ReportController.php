@@ -15,6 +15,8 @@ class ReportController extends Controller
     {
         $type = $request->input('type', $request->input('tipe'));
         $status = $request->input('status');
+        $bulan = $request->input('bulan', $request->input('month'));
+        $tahun = $request->input('tahun', $request->input('year'));
         $idsInput = $request->input('ids');
         $selectedIds = [];
 
@@ -58,9 +60,19 @@ class ReportController extends Controller
             }
         }
 
+        if ($bulan && $bulan !== 'Semua' && is_numeric($bulan)) {
+            $query->whereMonth('tanggal_lamaran', (int) $bulan);
+        }
+
+        if ($tahun && $tahun !== 'Semua' && is_numeric($tahun)) {
+            $query->whereYear('tanggal_lamaran', (int) $tahun);
+        }
+
         return [
             'type' => $type ?? 'Semua',
             'status' => $status ?? 'Semua',
+            'bulan' => $bulan ?? 'Semua',
+            'tahun' => $tahun ?? 'Semua',
         ];
     }
 
@@ -118,6 +130,8 @@ class ReportController extends Controller
             'laporan' => $data,
             'filters' => [
                 'type' => $filters['type'],
+                'bulan' => $filters['bulan'],
+                'tahun' => $filters['tahun'],
             ],
         ]);
     }

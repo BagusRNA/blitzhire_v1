@@ -61,11 +61,20 @@ class JobController extends Controller
 
         $pelamarId = auth('pelamar')->id();
         $hasActiveApplication = false;
+        $applicationStatus = null;
+        $wasRejectedBefore = false;
         $pelamarSosialMedia = [];
         if ($pelamarId) {
-            $hasActiveApplication = \App\Models\Lamaran::where('id_pelamar', $pelamarId)
+            $latestApplication = \App\Models\Lamaran::where('id_pelamar', $pelamarId)
                 ->where('id_lowongan', $id_lowongan)
-                ->whereNotIn('status_lamaran', ['Ditolak'])
+                ->latest('id_lamaran')
+                ->first();
+
+            $applicationStatus = $latestApplication?->status_lamaran;
+            $hasActiveApplication = $latestApplication !== null && $latestApplication->status_lamaran !== 'Ditolak';
+            $wasRejectedBefore = \App\Models\Lamaran::where('id_pelamar', $pelamarId)
+                ->where('id_lowongan', $id_lowongan)
+                ->where('status_lamaran', 'Ditolak')
                 ->exists();
 
             if (\Illuminate\Support\Facades\Schema::hasTable('sosial_media')) {
@@ -78,6 +87,8 @@ class JobController extends Controller
         return Inertia::render('Jobs/Show', [
             'job' => $job,
             'hasActiveApplication' => $hasActiveApplication,
+            'applicationStatus' => $applicationStatus,
+            'wasRejectedBefore' => $wasRejectedBefore,
             'pelamarSosialMedia' => $pelamarSosialMedia,
         ]);
     }

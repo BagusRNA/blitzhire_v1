@@ -10,9 +10,14 @@ use Illuminate\Support\Facades\Route;
 
 // Public Landing Page & Job Board
 Route::get('/', function () {
+    $totalOffers = \App\Models\Penawaran::count();
+    $acceptedOffers = \App\Models\Penawaran::where('status_penawaran', 'Diterima')->count();
+    $offerAcceptanceRate = $totalOffers > 0 ? (int) round(($acceptedOffers / $totalOffers) * 100) : 0;
+
     $stats = [
         'jobs' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->count(),
         'hired' => \App\Models\Lamaran::where('status_lamaran', 'Diterima')->count(),
+        'offer_acceptance_rate' => $offerAcceptanceRate,
         'fulltime' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime'])->count(),
         'internship' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->where(function ($q) {
             $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
@@ -106,6 +111,7 @@ Route::middleware(['auth:pelamar'])->prefix('pelamar')->name('pelamar.')->group(
 
     // Document Actions
     Route::post('/applications/{id_lamaran}/documents', [PelamarController::class, 'uploadDocument'])->name('documents.store');
+    Route::delete('/applications/{id_lamaran}/documents/{id_dokumen}', [PelamarController::class, 'deleteDocument'])->name('documents.destroy');
     Route::get('/applications/{id_lamaran}/surat-keputusan', [PelamarController::class, 'downloadSuratKeputusan'])->name('applications.download_sk');
 });
 

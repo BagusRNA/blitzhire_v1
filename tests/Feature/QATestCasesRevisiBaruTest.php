@@ -312,6 +312,7 @@ class QATestCasesRevisiBaruTest extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $blankPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/andi']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaranBlank = Lamaran::where('id_pelamar', $this->pelamar1->id_pelamar)->firstOrFail();
@@ -326,6 +327,7 @@ class QATestCasesRevisiBaruTest extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $goodPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/budi']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaranGood = Lamaran::where('id_pelamar', $this->pelamar2->id_pelamar)->firstOrFail();
@@ -548,6 +550,7 @@ class QATestCasesRevisiBaruTest extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $uploaded,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/andi']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaran = Lamaran::where('id_pelamar', $this->pelamar1->id_pelamar)->firstOrFail();

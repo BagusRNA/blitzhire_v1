@@ -7,7 +7,7 @@ import SectionHeader from '@/Components/SectionHeader';
 import PelamarModal from '@/Components/PelamarModal';
 
 export default function Dashboard({ lamarans, lamaran }) {
-    const { flash } = usePage().props;
+    const { flash, errors = {} } = usePage().props;
     const applications = lamarans || lamaran || [];
 
     // State for selected application card
@@ -443,8 +443,41 @@ export default function Dashboard({ lamarans, lamaran }) {
         });
     };
 
+    const docCategories = [
+        { value: 'KTP', label: 'KTP / Identitas' },
+        { value: 'Ijazah', label: 'Ijazah / Transkrip' },
+        { value: 'Portofolio', label: 'Portofolio / Sertifikat' },
+        { value: 'SKCK', label: 'SKCK / Surat Keterangan' },
+        { value: 'Lainnya', label: 'Dokumen Lainnya' },
+    ];
+
+    const isProtectedDocument = (jenis = '') => {
+        const j = String(jenis || '').trim().toLowerCase();
+        return j.includes('cv') || j.includes('resume') || j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
+    };
+
+    const uploadedDocCategories = new Set(
+        (activeApp?.dokumen || []).map((d) => String(d.jenis_dokumen || '').trim())
+    );
+
+    const availableDocCategories = docCategories.filter((c) => !uploadedDocCategories.has(c.value));
+
+    const handleOpenUploadModal = () => {
+        const defaultType = availableDocCategories[0]?.value || 'KTP';
+        setUploadModal({
+            open: true,
+            lamaranId: activeApp?.id_lamaran,
+            docType: defaultType,
+            file: null,
+        });
+    };
+
     const handleUploadDoc = (e) => {
         e.preventDefault();
+        if (uploadedDocCategories.has(uploadModal.docType)) {
+            alert(`Dokumen kategori ${uploadModal.docType} sudah diunggah dan tidak dapat diunggah ganda.`);
+            return;
+        }
         if (!uploadModal.file) {
             alert('Pilih file dokumen terlebih dahulu.');
             return;
@@ -459,9 +492,19 @@ export default function Dashboard({ lamarans, lamaran }) {
                 alert('Dokumen berhasil diunggah!');
             },
             onError: (err) => {
-                alert('Dokumen gagal diunggah!');
+                const msg = err?.jenis_dokumen || err?.file_dokumen || 'Dokumen gagal diunggah!';
+                alert(msg);
             }
         });
+    };
+
+    const handleDeleteDoc = (doc) => {
+        if (!activeApp?.id_lamaran || !doc?.id_dokumen) return;
+        if (confirm(`Yakin ingin menghapus dokumen ${doc.jenis_dokumen} (${doc.file_dokumen})?`)) {
+            router.delete(`/pelamar/applications/${activeApp.id_lamaran}/documents/${doc.id_dokumen}`, {
+                preserveScroll: true,
+            });
+        }
     };
 
     return (
@@ -812,15 +855,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 {viewedStageIndex === 1 && (() => {
                                     const hasScore = activeApp?.skor_kecocokan !== null && activeApp?.skor_kecocokan !== undefined;
                                     const skor = hasScore ? Number(activeApp.skor_kecocokan) : null;
-                                    const skorLabel = !hasScore
-                                        ? 'Belum Dinilai'
-                                        : skor >= 75
-                                            ? `${skor}% (Tingkat Kecocokan Tinggi)`
-                                            : skor >= 50
-                                                ? `${skor}% (Tingkat Kecocokan Sedang)`
-                                                : skor > 0
-                                                    ? `${skor}% (Tingkat Kecocokan Rendah)`
-                                                    : '0% (Tidak Ada Kecocokan / CV Kosong)';
+                                    const skorLabel = !hasScore ? 'Belum Dinilai' : `${skor}%`;
                                     const screeningStatus = isRejected && currentStageIndex === 1
                                         ? 'TIDAK LOLOS'
                                         : currentStageIndex > 1
@@ -1074,7 +1109,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                     />
                                                     <InfoCard
                                                         label="PEWAWANCARA"
-                                                        value={latestInterview.interviewer || 'HR Manager'}
+                                                        value={latestInterview.interviewer || '—'}
                                                         valueClassName="font-bold text-black"
                                                     />
                                                 </div>
@@ -1169,7 +1204,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                     />
                                                     <InfoCard
                                                         label="PEWAWANCARA"
-                                                        value="Hiring Manager & HR Lead"
+                                                        value="Menunggu Penjadwalan"
                                                     />
                                                 </div>
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1291,8 +1326,10 @@ export default function Dashboard({ lamarans, lamaran }) {
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => setUploadModal({ open: true, lamaranId: activeApp?.id_lamaran, docType: 'KTP', file: null })}
+                                                onClick={handleOpenUploadModal}
+                                                disabled={availableDocCategories.length === 0}
                                                 className="btn-primary-sm"
+                                                title={availableDocCategories.length === 0 ? 'Semua kategori dokumen sudah diunggah' : 'Unggah dokumen tambahan'}
                                             >
                                                 + Unggah Dokumen
                                             </button>
@@ -1300,12 +1337,24 @@ export default function Dashboard({ lamarans, lamaran }) {
                                         {activeApp?.dokumen && activeApp.dokumen.length > 0 ? (
                                             <div className="space-y-1.5">
                                                 {activeApp.dokumen.map(doc => (
-                                                    <div key={doc.id_dokumen} className="flex justify-between items-center text-xs p-2.5 bg-gray-50 border border-gray-200 rounded">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded text-[10px]">FILE</span>
-                                                            <span className="font-semibold text-gray-800">{doc.jenis_dokumen}: {doc.file_dokumen}</span>
+                                                    <div key={doc.id_dokumen} className="flex justify-between items-center gap-2 text-xs p-2.5 bg-gray-50 border border-gray-200 rounded">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded text-[10px] shrink-0">FILE</span>
+                                                            <span className="font-semibold text-gray-800 truncate">{doc.jenis_dokumen}: {doc.file_dokumen}</span>
                                                         </div>
-                                                        <span className="text-gray-500 text-[10px]">{formatIndoDate(doc.tanggal_upload)}</span>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <span className="text-gray-500 text-[10px]">{formatIndoDate(doc.tanggal_upload)}</span>
+                                                            {!isProtectedDocument(doc.jenis_dokumen) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteDoc(doc)}
+                                                                    className="doc-delete-btn"
+                                                                    title="Hapus dokumen tambahan"
+                                                                >
+                                                                    Hapus
+                                                                </button>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1485,6 +1534,11 @@ export default function Dashboard({ lamarans, lamaran }) {
                 title="Unggah Dokumen Tambahan"
             >
                 <form onSubmit={handleUploadDoc} className="space-y-4">
+                    {(errors.jenis_dokumen || errors.file_dokumen) && (
+                        <div className="p-2.5 bg-red-50 border border-red-300 text-red-700 text-xs font-semibold rounded">
+                            {errors.jenis_dokumen || errors.file_dokumen}
+                        </div>
+                    )}
                     <div>
                         <label className="form-label-base">
                             Jenis Dokumen
@@ -1494,12 +1548,22 @@ export default function Dashboard({ lamarans, lamaran }) {
                             onChange={(e) => setUploadModal({ ...uploadModal, docType: e.target.value })}
                             className="form-select-base"
                         >
-                            <option value="KTP">KTP / Identitas</option>
-                            <option value="Ijazah">Ijazah / Transkrip</option>
-                            <option value="Portofolio">Portofolio / Sertifikat</option>
-                            <option value="SKCK">SKCK / Surat Keterangan</option>
-                            <option value="Lainnya">Dokumen Lainnya</option>
+                            {docCategories.map((cat) => {
+                                const isAlreadyUploaded = uploadedDocCategories.has(cat.value);
+                                return (
+                                    <option
+                                        key={cat.value}
+                                        value={cat.value}
+                                        disabled={isAlreadyUploaded}
+                                    >
+                                        {cat.label}{isAlreadyUploaded ? ' (Sudah diunggah)' : ''}
+                                    </option>
+                                );
+                            })}
                         </select>
+                        <p className="text-[11px] text-gray-500 mt-1">
+                            Kategori yang sudah diunggah tidak dapat dipilih ulang sebelum dokumen sebelumnya dihapus.
+                        </p>
                     </div>
 
                     <div>

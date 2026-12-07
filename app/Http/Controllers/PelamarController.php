@@ -151,6 +151,16 @@ class PelamarController extends Controller
 
         $lamaran = Lamaran::where('id_pelamar', auth('pelamar')->id())->findOrFail($id_lamaran);
 
+        $alreadyUploaded = DokumenPelamar::where('id_lamaran', $lamaran->id_lamaran)
+            ->where('jenis_dokumen', $request->jenis_dokumen)
+            ->exists();
+
+        if ($alreadyUploaded) {
+            return back()->withErrors([
+                'jenis_dokumen' => "Dokumen kategori {$request->jenis_dokumen} sudah diunggah dan tidak dapat diunggah ganda. Hapus dokumen lama terlebih dahulu jika ingin mengganti.",
+            ])->with('error', "Dokumen kategori {$request->jenis_dokumen} sudah diunggah.");
+        }
+
         $file = $request->file('file_dokumen');
         $fileName = time() . '_' . $file->getClientOriginalName();
         $path = $file->storeAs('pelamar/dokumen', $fileName, 'local');
@@ -164,6 +174,31 @@ class PelamarController extends Controller
         ]);
 
         return back()->with('success', 'Dokumen tambahan berhasil diunggah.');
+    }
+
+    /**
+     * Delete Additional Document
+     */
+    public function deleteDocument($id_lamaran, $id_dokumen)
+    {
+        $lamaran = Lamaran::where('id_pelamar', auth('pelamar')->id())->findOrFail($id_lamaran);
+
+        $dokumen = DokumenPelamar::where('id_lamaran', $lamaran->id_lamaran)
+            ->where('id_dokumen', $id_dokumen)
+            ->firstOrFail();
+
+        $jenis = strtolower(trim($dokumen->jenis_dokumen ?? ''));
+        if (str_contains($jenis, 'cv') || str_contains($jenis, 'resume') || $jenis === 'sk' || str_contains($jenis, 'surat keputusan') || preg_match('/\bsk\b/i', $jenis)) {
+            return back()->with('error', 'Dokumen utama (CV / Surat Keputusan) tidak dapat dihapus.');
+        }
+
+        if ($dokumen->path_file && Storage::disk('local')->exists($dokumen->path_file)) {
+            Storage::disk('local')->delete($dokumen->path_file);
+        }
+
+        $dokumen->delete();
+
+        return back()->with('success', 'Dokumen tambahan berhasil dihapus.');
     }
 
     /**
@@ -231,6 +266,7 @@ class PelamarController extends Controller
             'nomor_hp' => 'required|string|max:20',
             'pendidikan_terakhir' => 'required|string|max:100',
             'alamat' => 'required|string',
+            'foto_profil' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
             'nama_lengkap.required' => 'Nama lengkap harus diisi.',
             'email.required' => 'Email harus diisi.',
@@ -239,6 +275,9 @@ class PelamarController extends Controller
             'nomor_hp.required' => 'Nomor HP harus diisi.',
             'pendidikan_terakhir.required' => 'Pendidikan terakhir harus diisi.',
             'alamat.required' => 'Alamat harus diisi.',
+            'foto_profil.image' => 'File foto profil harus berupa gambar.',
+            'foto_profil.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+            'foto_profil.max' => 'Ukuran foto profil maksimal 2MB.',
         ]);
 
         $data = [
@@ -248,6 +287,20 @@ class PelamarController extends Controller
             'pendidikan_terakhir' => $request->pendidikan_terakhir,
             'alamat' => $request->alamat,
         ];
+
+        if ($request->boolean('hapus_foto')) {
+            if ($pelamar->foto_profil && Storage::disk('public')->exists($pelamar->foto_profil)) {
+                Storage::disk('public')->delete($pelamar->foto_profil);
+            }
+            $data['foto_profil'] = null;
+        }
+
+        if ($request->hasFile('foto_profil')) {
+            if ($pelamar->foto_profil && Storage::disk('public')->exists($pelamar->foto_profil)) {
+                Storage::disk('public')->delete($pelamar->foto_profil);
+            }
+            $data['foto_profil'] = $request->file('foto_profil')->store('profile-photos/pelamar', 'public');
+        }
 
         if ($request->filled('kata_sandi')) {
             $request->validate([

@@ -69,7 +69,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            5X +
+                                            {Number(stats.jobs ?? 0).toLocaleString('id-ID')}
                                         </div>
                                         <div className="landing-stat-lbl">
                                             OPEN POSITIONS
@@ -81,7 +81,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            5X.XXX +
+                                            {Number(stats.hired ?? 0).toLocaleString('id-ID')}
                                         </div>
                                         <div className="landing-stat-lbl">
                                             APPLICANTS PLACED
@@ -93,7 +93,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            XX%
+                                            {stats.offer_acceptance_rate ?? 0}%
                                         </div>
                                         <div className="landing-stat-lbl">
                                             OFFER ACCEPTANCE RATE
@@ -212,7 +212,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                         Full-Time Roles
                                     </h3>
                                     <span className="landing-role-badge-solid">
-                                        XX TERSEDIA
+                                        {stats.fulltime ?? 0} TERSEDIA
                                     </span>
                                 </div>
                                 <p className="landing-role-info">
@@ -235,7 +235,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                         Internship/PKL Roles
                                     </h3>
                                     <span className="landing-role-badge-outline">
-                                        XX TERSEDIA
+                                        {stats.internship ?? 0} TERSEDIA
                                     </span>
                                 </div>
                                 <p className="landing-role-info">

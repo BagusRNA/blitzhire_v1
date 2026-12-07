@@ -183,23 +183,154 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         ? STATUS_COLUMNS
         : STATUS_COLUMNS.filter((col) => col.key === tahapFilter);
 
-    const offerAccepted = lamaran.filter((item) => {
-        if (!isOfferStatus(item.status_lamaran)) return false;
-        const latestOffer = item.penawaran?.[item.penawaran.length - 1];
-        return latestOffer?.status_penawaran === "Diterima";
+    const getTimestamp = (val, fallbackId = 0) => {
+        if (val) {
+            const ms = Date.parse(val);
+            if (!Number.isNaN(ms)) return ms;
+        }
+        return Number(fallbackId) || 0;
+    };
+
+    const offerAccepted = lamaran
+        .filter((item) => {
+            if (!isOfferStatus(item.status_lamaran)) return false;
+            const latestOffer = item.penawaran?.[item.penawaran.length - 1];
+            return latestOffer?.status_penawaran === "Diterima";
+        })
+        .sort((a, b) => {
+            const oA = a.penawaran?.[a.penawaran.length - 1];
+            const oB = b.penawaran?.[b.penawaran.length - 1];
+            return getTimestamp(oB?.updated_at || oB?.tanggal_penawaran, oB?.id_penawaran)
+                - getTimestamp(oA?.updated_at || oA?.tanggal_penawaran, oA?.id_penawaran);
+        });
+
+    const offerNegotiated = lamaran
+        .filter((item) => {
+            if (!isOfferStatus(item.status_lamaran)) return false;
+            const latestOffer = item.penawaran?.[item.penawaran.length - 1];
+            return latestOffer?.status_penawaran === "Ditolak";
+        })
+        .sort((a, b) => {
+            const oA = a.penawaran?.[a.penawaran.length - 1];
+            const oB = b.penawaran?.[b.penawaran.length - 1];
+            return getTimestamp(oB?.updated_at || oB?.tanggal_penawaran, oB?.id_penawaran)
+                - getTimestamp(oA?.updated_at || oA?.tanggal_penawaran, oA?.id_penawaran);
+        });
+
+    const rescheduleRequests = lamaran
+        .filter((item) => {
+            if (!["Wawancara", "Interview"].includes(item.status_lamaran)) return false;
+            const latest = item.wawancara?.[item.wawancara.length - 1];
+            return latest?.status_wawancara === "Ditunda";
+        })
+        .sort((a, b) => {
+            const wA = a.wawancara?.[a.wawancara.length - 1];
+            const wB = b.wawancara?.[b.wawancara.length - 1];
+            return getTimestamp(wB?.updated_at, wB?.id_wawancara)
+                - getTimestamp(wA?.updated_at, wA?.id_wawancara);
+        });
+
+    const sortedConfirmedInterviews = [...(confirmedInterviews || [])].sort((a, b) => {
+        const wA = a.wawancara?.[a.wawancara.length - 1];
+        const wB = b.wawancara?.[b.wawancara.length - 1];
+        return getTimestamp(wB?.updated_at, wB?.id_wawancara)
+            - getTimestamp(wA?.updated_at, wA?.id_wawancara);
     });
 
-    const offerNegotiated = lamaran.filter((item) => {
-        if (!isOfferStatus(item.status_lamaran)) return false;
-        const latestOffer = item.penawaran?.[item.penawaran.length - 1];
-        return latestOffer?.status_penawaran === "Ditolak";
-    });
-
-    const rescheduleRequests = lamaran.filter((item) => {
-        if (!["Wawancara", "Interview"].includes(item.status_lamaran)) return false;
-        const latest = item.wawancara?.[item.wawancara.length - 1];
-        return latest?.status_wawancara === "Ditunda";
-    });
+    const notificationGroups = [
+        {
+            key: "offerAccepted",
+            items: offerAccepted,
+            latestTs: offerAccepted[0]
+                ? getTimestamp(
+                      offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.updated_at
+                          || offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.tanggal_penawaran,
+                      offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.id_penawaran
+                  )
+                : 0,
+            boxClass: "bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs",
+            titleClass: "text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
+            title: `🔔 Penawaran Kerja Diterima Pelamar (${offerAccepted.length})`,
+            rowClass: "text-xs text-emerald-900 flex items-center justify-between",
+            linkClass: "text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950 ml-3 whitespace-nowrap",
+            renderText: (item) => (
+                <span>
+                    <strong>{item.pelamar?.nama_lengkap}</strong> telah menerima penawaran kerja untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
+                </span>
+            ),
+            getHref: (item) => route("hrd.kandidat.penawaran", item.id_lamaran),
+            linkLabel: "Lihat Penawaran →",
+        },
+        {
+            key: "offerNegotiated",
+            items: offerNegotiated,
+            latestTs: offerNegotiated[0]
+                ? getTimestamp(
+                      offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.updated_at
+                          || offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.tanggal_penawaran,
+                      offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.id_penawaran
+                  )
+                : 0,
+            boxClass: "bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs",
+            titleClass: "text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
+            title: `💬 Negosiasi / Penolakan Penawaran (${offerNegotiated.length})`,
+            rowClass: "text-xs text-amber-900 flex items-center justify-between",
+            linkClass: "text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap",
+            renderText: (item) => (
+                <span>
+                    <strong>{item.pelamar?.nama_lengkap}</strong> mengajukan negosiasi/penolakan atas penawaran posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em> (menunggu pertimbangan HRD).
+                </span>
+            ),
+            getHref: (item) => route("hrd.kandidat.penawaran", item.id_lamaran),
+            linkLabel: "Tinjau Penawaran →",
+        },
+        {
+            key: "rescheduleRequests",
+            items: rescheduleRequests,
+            latestTs: rescheduleRequests[0]
+                ? getTimestamp(
+                      rescheduleRequests[0].wawancara?.[rescheduleRequests[0].wawancara.length - 1]?.updated_at,
+                      rescheduleRequests[0].wawancara?.[rescheduleRequests[0].wawancara.length - 1]?.id_wawancara
+                  )
+                : 0,
+            boxClass: "bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs",
+            titleClass: "text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
+            title: `📅 Pengajuan Jadwal Ulang Wawancara (${rescheduleRequests.length})`,
+            rowClass: "text-xs text-amber-900 flex items-center justify-between",
+            linkClass: "text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap",
+            renderText: (item) => (
+                <span>
+                    <strong>{item.pelamar?.nama_lengkap}</strong> mengajukan jadwal ulang wawancara untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
+                </span>
+            ),
+            getHref: (item) => route("hrd.kandidat.jadwal_ulang", item.id_lamaran),
+            linkLabel: "Tinjau Jadwal Ulang →",
+        },
+        {
+            key: "confirmedInterviews",
+            items: sortedConfirmedInterviews,
+            latestTs: sortedConfirmedInterviews[0]
+                ? getTimestamp(
+                      sortedConfirmedInterviews[0].wawancara?.[sortedConfirmedInterviews[0].wawancara.length - 1]?.updated_at,
+                      sortedConfirmedInterviews[0].wawancara?.[sortedConfirmedInterviews[0].wawancara.length - 1]?.id_wawancara
+                  )
+                : 0,
+            boxClass: "bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs",
+            titleClass: "text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
+            title: `🔔 Pelamar Menerima Jadwal Wawancara (${sortedConfirmedInterviews.length})`,
+            rowClass: "text-xs text-emerald-900 flex items-center justify-between",
+            linkClass: "text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950 ml-3 whitespace-nowrap",
+            renderText: (item) => (
+                <span>
+                    <strong>{item.pelamar?.nama_lengkap}</strong> telah mengonfirmasi kehadiran wawancara untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
+                </span>
+            ),
+            getHref: (item) => route("hrd.kandidat.status_wawancara", item.id_lamaran),
+            linkLabel: "Lihat Detail →",
+        },
+    ]
+        .filter((g) => g.items.length > 0)
+        .sort((a, b) => b.latestTs - a.latestTs);
 
     return (
         <HRDLayout title="Manajemen Kandidat">
@@ -210,109 +341,27 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                     <div className="hrd-flash-success">{flash.success}</div>
                 )}
 
-                {/* ── Notification Banner: Pelamar Menerima Penawaran (IR23 / TC34) ── */}
-                {offerAccepted.length > 0 && (
-                    <div className="bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs">
+                {/* ── Notifications (Sorted Newest on Top) ── */}
+                {notificationGroups.map((group) => (
+                    <div key={group.key} className={group.boxClass}>
                         <div className="flex items-center gap-2 mb-1">
-                            <span className="text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
-                                🔔 Penawaran Kerja Diterima Pelamar ({offerAccepted.length})
-                            </span>
+                            <span className={group.titleClass}>{group.title}</span>
                         </div>
                         <div className="space-y-1.5">
-                            {offerAccepted.map((item) => (
-                                <div key={item.id_lamaran} className="text-xs text-emerald-900 flex items-center justify-between">
-                                    <span>
-                                        <strong>{item.pelamar?.nama_lengkap}</strong> telah menerima penawaran kerja untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
-                                    </span>
+                            {group.items.map((item) => (
+                                <div key={item.id_lamaran} className={group.rowClass}>
+                                    {group.renderText(item)}
                                     <Link
-                                        href={route("hrd.kandidat.penawaran", item.id_lamaran)}
-                                        className="text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950 ml-3 whitespace-nowrap"
+                                        href={group.getHref(item)}
+                                        className={group.linkClass}
                                     >
-                                        Lihat Penawaran →
+                                        {group.linkLabel}
                                     </Link>
                                 </div>
                             ))}
                         </div>
                     </div>
-                )}
-
-                {/* ── Notification Banner: Pelamar Mengajukan Negosiasi / Tolak Penawaran (IR24 / TC35) ── */}
-                {offerNegotiated.length > 0 && (
-                    <div className="bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs">
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
-                                💬 Negosiasi / Penolakan Penawaran ({offerNegotiated.length})
-                            </span>
-                        </div>
-                        <div className="space-y-1.5">
-                            {offerNegotiated.map((item) => (
-                                <div key={item.id_lamaran} className="text-xs text-amber-900 flex items-center justify-between">
-                                    <span>
-                                        <strong>{item.pelamar?.nama_lengkap}</strong> mengajukan negosiasi/penolakan atas penawaran posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em> (menunggu pertimbangan HRD).
-                                    </span>
-                                    <Link
-                                        href={route("hrd.kandidat.penawaran", item.id_lamaran)}
-                                        className="text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap"
-                                    >
-                                        Tinjau Penawaran →
-                                    </Link>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* ── Notification Banner: Pelamar Mengajukan Jadwal Ulang Wawancara (IR22 / TC33) ── */}
-                {rescheduleRequests.length > 0 && (
-                    <div className="bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs">
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
-                                📅 Pengajuan Jadwal Ulang Wawancara ({rescheduleRequests.length})
-                            </span>
-                        </div>
-                        <div className="space-y-1.5">
-                            {rescheduleRequests.map((item) => (
-                                <div key={item.id_lamaran} className="text-xs text-amber-900 flex items-center justify-between">
-                                    <span>
-                                        <strong>{item.pelamar?.nama_lengkap}</strong> mengajukan jadwal ulang wawancara untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
-                                    </span>
-                                    <Link
-                                        href={route("hrd.kandidat.jadwal_ulang", item.id_lamaran)}
-                                        className="text-[11px] font-bold text-amber-900 underline hover:text-amber-950 ml-3 whitespace-nowrap"
-                                    >
-                                        Tinjau Jadwal Ulang →
-                                    </Link>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* ── Notification Banner: Pelamar Menerima Jadwal Wawancara (HRD 9) ── */}
-                {confirmedInterviews && confirmedInterviews.length > 0 && (
-                    <div className="bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs">
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
-                                🔔 Pelamar Menerima Jadwal Wawancara ({confirmedInterviews.length})
-                            </span>
-                        </div>
-                        <div className="space-y-1.5">
-                            {confirmedInterviews.map((item) => (
-                                <div key={item.id_lamaran} className="text-xs text-emerald-900 flex items-center justify-between">
-                                    <span>
-                                        <strong>{item.pelamar?.nama_lengkap}</strong> telah mengonfirmasi kehadiran wawancara untuk posisi <em>{item.lowongan?.judul_lowongan || item.lowongan?.posisi}</em>.
-                                    </span>
-                                    <Link
-                                        href={route("hrd.kandidat.status_wawancara", item.id_lamaran)}
-                                        className="text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950 ml-3 whitespace-nowrap"
-                                    >
-                                        Lihat Detail →
-                                    </Link>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                ))}
 
                 {/* ── Filter Bar (HRD 4 & HRD 5) ── */}
                 <div className="hrd-filter-bar">
@@ -446,13 +495,21 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                                                                         Boolean(latest?.catatan && latest.catatan.includes('[Pelamar]: Telah mengonfirmasi'));
                                                                     const isDitunda = latest?.status_wawancara === 'Ditunda' ||
                                                                         Boolean(latest?.catatan && latest.catatan.includes('[Pengajuan Jadwal Ulang'));
-                                                                    if (isConfirmed) {
-                                                                        return <span className="text-[10px] font-bold text-green-700 bg-green-100 px-1.5 py-0.5 rounded w-fit">✓ Terkonfirmasi</span>;
-                                                                    }
-                                                                    if (isDitunda) {
-                                                                        return <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded w-fit">⚠️ Reschedule</span>;
-                                                                    }
-                                                                    return null;
+                                                                    return (
+                                                                        <>
+                                                                            {latest?.interviewer && (
+                                                                                <span className="text-[10px] text-gray-600 font-medium">
+                                                                                    Pewawancara: {latest.interviewer}
+                                                                                </span>
+                                                                            )}
+                                                                            {isConfirmed && (
+                                                                                <span className="text-[10px] font-bold text-green-700 bg-green-100 px-1.5 py-0.5 rounded w-fit">✓ Terkonfirmasi</span>
+                                                                            )}
+                                                                            {!isConfirmed && isDitunda && (
+                                                                                <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded w-fit">⚠️ Reschedule</span>
+                                                                            )}
+                                                                        </>
+                                                                    );
                                                                 })()}
                                                             </div>
                                                         ) : col.key ===
@@ -521,7 +578,7 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                     {/* Date & Time */}
                     <div>
                         <label className="form-label-base">
-                            Date &amp; Time
+                            Date &amp; Time <span className="text-red-600">*</span>
                         </label>
                         <div className="flex items-center gap-2">
                             <input
@@ -568,7 +625,7 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                         </div>
                         <div>
                             <label className="form-label-base">
-                                Interviewer
+                                Interviewer <span className="text-red-600">*</span>
                             </label>
                             <input
                                 id="schedule-interviewer"

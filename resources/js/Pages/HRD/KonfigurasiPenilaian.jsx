@@ -135,6 +135,11 @@ export default function KonfigurasiPenilaian({
         );
     };
 
+    const totalKeywords = categories.reduce(
+        (sum, cat) => sum + (Array.isArray(cat.chips) ? cat.chips.length : 0),
+        0
+    );
+
     return (
         <HRDLayout title="Konfigurasi Penilaian">
             <div className="hrd-config-page">
@@ -217,15 +222,23 @@ export default function KonfigurasiPenilaian({
 
                 {/* ── Section 2: Kategori & Bobot Penilaian ── */}
                 <div className="hrd-config-section">
-                    <div className="hrd-config-header">
-                        <h2 className="hrd-config-title">Kategori & Bobot Penilaian</h2>
+                    <div className="hrd-config-header flex items-center justify-between">
+                        <h2 className="hrd-config-title">Kategori &amp; Bobot Penilaian</h2>
+                        <span className="hrd-config-total-badge">
+                            Total: {totalKeywords} Keyword
+                        </span>
                     </div>
 
                     <div className="flex flex-col">
                         {categories.map((cat, idx) => (
                             <div key={cat.name} className="hrd-config-row items-start">
                                 <div className="hrd-config-input-wrap flex-1">
-                                    <span className="hrd-config-label">{cat.name}</span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="hrd-config-label">{cat.name}</span>
+                                        <span className="hrd-config-count-badge">
+                                            {cat.chips.length} Keyword
+                                        </span>
+                                    </div>
                                     <div className="hrd-config-pill-row mt-2 flex flex-wrap gap-1.5 items-center">
                                         {cat.chips.map((chip) => (
                                             <span

@@ -8,7 +8,7 @@ export default function JadwalWawancara({ lamaran }) {
         format_wawancara: 'Online',
         lokasi: 'Zoom',
         link_meeting: '',
-        interviewer: 'Andi',
+        interviewer: '',
     });
 
     const submitJadwal = (e) => {
@@ -34,7 +34,9 @@ export default function JadwalWawancara({ lamaran }) {
                 <div className="kandidat-form-stack">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="form-group">
-                            <label className="form-label-base">Tanggal & Waktu Wawancara</label>
+                            <label className="form-label-base">
+                                Tanggal &amp; Waktu Wawancara <span className="text-red-600">*</span>
+                            </label>
                             <div className="flex items-center gap-2">
                                 <input
                                     type="datetime-local"
@@ -85,13 +87,16 @@ export default function JadwalWawancara({ lamaran }) {
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label-base">Pewawancara (Interviewer)</label>
+                            <label className="form-label-base">
+                                Pewawancara (Interviewer) <span className="text-red-600">*</span>
+                            </label>
                             <input
                                 type="text"
-                                placeholder="Andi"
+                                placeholder="Masukkan nama pewawancara"
                                 className="form-input-base"
                                 value={data.interviewer}
                                 onChange={e => setData('interviewer', e.target.value)}
+                                required
                             />
                             {errors.interviewer && <span className="form-error-base">{errors.interviewer}</span>}
                         </div>

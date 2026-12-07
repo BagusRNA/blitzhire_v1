@@ -10,6 +10,7 @@ use App\Services\ScoringService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 
 class ApplicationController extends Controller
@@ -26,7 +27,7 @@ class ApplicationController extends Controller
             ])->with('error', 'Lowongan ini sudah ditutup dan tidak dapat dilamar.');
         }
 
-        $request->validate([
+        $validator = Validator::make($request->all(), [
             'nama' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|email|max:255',
             'nomor_telepon' => 'sometimes|required|string|max:30',
@@ -48,7 +49,7 @@ class ApplicationController extends Controller
             'file_dokumen.required' => 'CV wajib diunggah.',
         ]);
 
-        // Validasi dan normalisasi input link social media (Pelamar 12)
+        // Validasi dan normalisasi input link social media wajib diisi minimal satu (Pelamar 12)
         $socialEntries = [];
         $rawSocials = $request->input('sosial_media', []);
         if (empty($rawSocials) && $request->filled('link_sosmed')) {
@@ -58,27 +59,37 @@ class ApplicationController extends Controller
             ]];
         }
 
-        if (is_array($rawSocials)) {
-            foreach ($rawSocials as $idx => $item) {
-                $link = trim((string) ($item['link_sosmed'] ?? ''));
-                if ($link === '') {
-                    continue;
+        $validator->after(function ($validator) use ($rawSocials, &$socialEntries) {
+            if (is_array($rawSocials)) {
+                foreach ($rawSocials as $idx => $item) {
+                    $link = trim((string) ($item['link_sosmed'] ?? ''));
+                    if ($link === '') {
+                        continue;
+                    }
+                    if (!preg_match('#^https?://#i', $link)) {
+                        $link = 'https://' . ltrim($link, '/');
+                    }
+                    if (!filter_var($link, FILTER_VALIDATE_URL)) {
+                        $validator->errors()->add("sosial_media.{$idx}.link_sosmed", 'Format link social media tidak valid.');
+                        continue;
+                    }
+                    $platform = trim((string) ($item['platform'] ?? 'LinkedIn')) ?: 'LinkedIn';
+                    $socialEntries[] = [
+                        'platform' => $platform,
+                        'link_sosmed' => $link,
+                    ];
                 }
-                if (!preg_match('#^https?://#i', $link)) {
-                    $link = 'https://' . ltrim($link, '/');
-                }
-                if (!filter_var($link, FILTER_VALIDATE_URL)) {
-                    return back()->withErrors([
-                        "sosial_media.{$idx}.link_sosmed" => 'Format link social media tidak valid.',
-                    ])->withInput();
-                }
-                $platform = trim((string) ($item['platform'] ?? 'LinkedIn')) ?: 'LinkedIn';
-                $socialEntries[] = [
-                    'platform' => $platform,
-                    'link_sosmed' => $link,
-                ];
             }
-        }
+
+            if (empty($socialEntries)) {
+                $validator->errors()->add('sosial_media', 'Link social media wajib diisi minimal satu.');
+                if (is_array($rawSocials) && isset($rawSocials[0]) && trim((string) ($rawSocials[0]['link_sosmed'] ?? '')) === '') {
+                    $validator->errors()->add('sosial_media.0.link_sosmed', 'Link social media wajib diisi.');
+                }
+            }
+        });
+
+        $validator->validate();
 
         $pelamarId = auth('pelamar')->id();
 

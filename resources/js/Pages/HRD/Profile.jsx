@@ -1,21 +1,67 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import HRDLayout from '@/Layouts/HRDLayout';
 
 export default function HRDProfile({ hrd }) {
-    const { flash } = usePage().props;
+    const { flash, errors: pageErrors = {} } = usePage().props;
+    const [photoPreview, setPhotoPreview] = useState(null);
+    const [photoClientError, setPhotoClientError] = useState('');
+    const [passwordEditable, setPasswordEditable] = useState(false);
 
-    const { data, setData, patch, processing, errors, recentlySuccessful, reset } = useForm({
+    const { data, setData, post, processing, errors: formErrors, recentlySuccessful, reset } = useForm({
+        _method: 'patch',
         nama_pengguna: hrd?.nama_pengguna || '',
         email: hrd?.email || '',
+        foto_profil: null,
+        hapus_foto: false,
         kata_sandi: '',
         kata_sandi_confirmation: '',
     });
 
+    const errors = { ...pageErrors, ...formErrors };
+    const errorMessages = Object.values(errors).filter(Boolean);
+
+    const currentPhotoUrl = data.hapus_foto
+        ? null
+        : (photoPreview || (hrd?.foto_profil ? `/storage/${hrd.foto_profil}` : null));
+
+    const handlePhotoChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setPhotoClientError('');
+        if (file.size > 2 * 1024 * 1024) {
+            setPhotoClientError('Ukuran foto melebihi batas maksimal 2MB. Silakan pilih foto dengan ukuran lebih kecil.');
+            e.target.value = '';
+            return;
+        }
+        setData((prev) => ({
+            ...prev,
+            foto_profil: file,
+            hapus_foto: false,
+        }));
+        setPhotoPreview(URL.createObjectURL(file));
+    };
+
+    const handleRemovePhoto = () => {
+        setPhotoPreview(null);
+        setPhotoClientError('');
+        setData((prev) => ({
+            ...prev,
+            foto_profil: null,
+            hapus_foto: true,
+        }));
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
-        patch(route('hrd.profile.update'), {
-            onSuccess: () => reset('kata_sandi', 'kata_sandi_confirmation'),
+        setPhotoClientError('');
+        post(route('hrd.profile.update'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                reset('kata_sandi', 'kata_sandi_confirmation', 'foto_profil');
+                setPhotoPreview(null);
+            },
         });
     };
 
@@ -30,7 +76,7 @@ export default function HRDProfile({ hrd }) {
                     </p>
                 </div>
 
-                {/* Flash Success Message */}
+                {/* Flash Success / Error Messages */}
                 {(flash?.success || recentlySuccessful) && (
                     <div className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center gap-3 text-green-800 text-sm font-medium">
                         <svg className="w-5 h-5 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,12 +85,29 @@ export default function HRDProfile({ hrd }) {
                         <span>{flash?.success || 'Profil Admin/HRD berhasil diperbarui.'}</span>
                     </div>
                 )}
+                {(flash?.error || photoClientError || errorMessages.length > 0) && (
+                    <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm font-medium space-y-1">
+                        {flash?.error && <div>{flash.error}</div>}
+                        {photoClientError && <div>{photoClientError}</div>}
+                        {errorMessages.map((msg, i) => (
+                            <div key={i}>{msg}</div>
+                        ))}
+                    </div>
+                )}
 
                 {/* Profile Card */}
                 <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
                     <div className="p-6 bg-gray-50 border-b border-gray-200 flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-full bg-orange-500 text-white flex items-center justify-center text-2xl font-black shadow-sm">
-                            {(data.nama_pengguna || 'HRD').charAt(0).toUpperCase()}
+                        <div className="profile-avatar-box">
+                            {currentPhotoUrl ? (
+                                <img
+                                    src={currentPhotoUrl}
+                                    alt={data.nama_pengguna || 'Foto Profil'}
+                                    className="profile-avatar-img"
+                                />
+                            ) : (
+                                (data.nama_pengguna || 'HRD').charAt(0).toUpperCase()
+                            )}
                         </div>
                         <div>
                             <h2 className="text-lg font-bold text-gray-900">{data.nama_pengguna || 'Admin / HRD'}</h2>
@@ -52,6 +115,33 @@ export default function HRDProfile({ hrd }) {
                             <span className="inline-block mt-1 px-2.5 py-0.5 bg-orange-100 text-orange-800 text-xs font-semibold rounded">
                                 Role: Human Resource Department (HRD)
                             </span>
+                            <div className="profile-avatar-controls">
+                                <label htmlFor="hrd-foto-profil" className="profile-photo-btn">
+                                    {currentPhotoUrl ? 'Ganti Foto' : 'Unggah Foto'}
+                                </label>
+                                <input
+                                    id="hrd-foto-profil"
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                                    onChange={handlePhotoChange}
+                                    className="hidden"
+                                />
+                                {currentPhotoUrl && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRemovePhoto}
+                                        className="profile-photo-remove-btn"
+                                    >
+                                        Hapus Foto
+                                    </button>
+                                )}
+                            </div>
+                            <p className="mt-1 text-[11px] text-gray-500">
+                                Format JPG, PNG, WEBP (maks. 2MB). Klik Simpan Perubahan setelah memilih foto.
+                            </p>
+                            {(errors.foto_profil || photoClientError) && (
+                                <p className="mt-1 text-xs text-red-600 font-semibold">{photoClientError || errors.foto_profil}</p>
+                            )}
                         </div>
                     </div>
 
@@ -105,6 +195,10 @@ export default function HRDProfile({ hrd }) {
                                     </label>
                                     <input
                                         type="password"
+                                        name="kata_sandi_baru"
+                                        autoComplete="new-password"
+                                        readOnly={!passwordEditable}
+                                        onFocus={() => setPasswordEditable(true)}
                                         value={data.kata_sandi}
                                         onChange={(e) => setData('kata_sandi', e.target.value)}
                                         placeholder="••••••••"
@@ -121,6 +215,10 @@ export default function HRDProfile({ hrd }) {
                                     </label>
                                     <input
                                         type="password"
+                                        name="kata_sandi_baru_confirmation"
+                                        autoComplete="new-password"
+                                        readOnly={!passwordEditable}
+                                        onFocus={() => setPasswordEditable(true)}
                                         value={data.kata_sandi_confirmation}
                                         onChange={(e) => setData('kata_sandi_confirmation', e.target.value)}
                                         placeholder="••••••••"

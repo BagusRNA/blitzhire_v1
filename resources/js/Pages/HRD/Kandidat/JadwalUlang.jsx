@@ -22,10 +22,15 @@ export default function JadwalUlang({ lamaran, jadwalTerakhir, pengajuanPelamar,
         return formatInitialDateTime(jadwalTerakhir?.tanggal_wawancara);
     };
 
+    const initialInterviewer = jadwalTerakhir?.interviewer && !String(jadwalTerakhir.interviewer).includes('@')
+        ? jadwalTerakhir.interviewer
+        : '';
+
     const { data, setData, post, processing, errors } = useForm({
         tanggal_wawancara: getInitialDateTime(),
         link_meeting: jadwalTerakhir?.link_meeting ?? '',
         format_wawancara: 'Online',
+        interviewer: initialInterviewer,
         alasan_hrd: '',
     });
 
@@ -78,7 +83,9 @@ export default function JadwalUlang({ lamaran, jadwalTerakhir, pengajuanPelamar,
                 {/* Form Fields */}
                 <div className="kandidat-form-stack">
                     <div className="form-group">
-                        <label className="form-label-base">Tanggal & Waktu Wawancara</label>
+                        <label className="form-label-base">
+                            Tanggal &amp; Waktu Wawancara <span className="text-red-600">*</span>
+                        </label>
                         <div className="flex items-center gap-2">
                             <input
                                 type="datetime-local"
@@ -102,6 +109,21 @@ export default function JadwalUlang({ lamaran, jadwalTerakhir, pengajuanPelamar,
                             </button>
                         </div>
                         {errors.tanggal_wawancara && <span className="form-error-base">{errors.tanggal_wawancara}</span>}
+                    </div>
+
+                    <div className="form-group">
+                        <label className="form-label-base">
+                            Nama Pewawancara (Interviewer) <span className="text-red-600">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            placeholder="Masukkan nama pewawancara"
+                            className="form-input-base"
+                            value={data.interviewer}
+                            onChange={e => setData('interviewer', e.target.value)}
+                            required
+                        />
+                        {errors.interviewer && <span className="form-error-base">{errors.interviewer}</span>}
                     </div>
 
                     <div className="form-group">

@@ -42,7 +42,11 @@ export default function HRDLayout({ title, children }) {
 
                 {/* 2. Avatar + email */}
                 <div className="hrd-sidebar-user">
-                    <div className="hrd-sidebar-avatar"></div>
+                    <div className="hrd-sidebar-avatar">
+                        {user?.foto_profil && (
+                            <img src={`/storage/${user.foto_profil}`} alt="Foto Profil" className="avatar-img-cover" />
+                        )}
+                    </div>
                     <span className="hrd-sidebar-email">{email}</span>
                 </div>
 
@@ -101,7 +105,11 @@ export default function HRDLayout({ title, children }) {
                                         type="button"
                                         className="hrd-topbar-user flex items-center gap-2 cursor-pointer focus:outline-none"
                                     >
-                                        <div className="hrd-topbar-user-icon"></div>
+                                        <div className="hrd-topbar-user-icon">
+                                            {user?.foto_profil && (
+                                                <img src={`/storage/${user.foto_profil}`} alt="Profil" className="avatar-img-cover" />
+                                            )}
+                                        </div>
                                         <span>Admin/HRD</span>
                                         <svg className="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />

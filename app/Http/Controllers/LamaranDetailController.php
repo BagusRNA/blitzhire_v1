@@ -71,11 +71,15 @@ class LamaranDetailController extends Controller
     public function jadwalkan(Request $request, $id_lamaran)
     {
         $request->validate([
-            'tanggal_wawancara' => 'required|date',
+            'tanggal_wawancara' => ['required', 'date', 'regex:/\d{2}:\d{2}/'],
             'link_meeting'      => 'nullable|string|max:225',
             'lokasi'            => 'nullable|string|max:150',
             'format_wawancara'  => 'required|in:Online',
-            'interviewer'       => 'nullable|string|max:100',
+            'interviewer'       => 'required|string|max:100',
+        ], [
+            'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
+            'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
         $lamaran = $this->getLamaran($id_lamaran);
@@ -84,7 +88,7 @@ class LamaranDetailController extends Controller
             'id_lamaran'        => $id_lamaran,
             'tanggal_wawancara' => $request->tanggal_wawancara,
             'lokasi'            => $request->lokasi ?? '-',
-            'interviewer'       => $request->interviewer ?? auth('hrd')->user()->email,
+            'interviewer'       => trim((string) $request->interviewer),
             'status_wawancara'  => 'Terjadwal',
             'format_wawancara'  => $request->format_wawancara,
             'link_meeting'      => $request->link_meeting,
@@ -159,10 +163,15 @@ class LamaranDetailController extends Controller
     public function reschedule(Request $request, $id_lamaran)
     {
         $request->validate([
-            'tanggal_wawancara' => 'required',
+            'tanggal_wawancara' => ['required', 'date', 'regex:/\d{2}:\d{2}/'],
             'link_meeting'      => 'nullable|string|max:225',
             'format_wawancara'  => 'nullable|in:Online',
+            'interviewer'       => 'required|string|max:100',
             'alasan_hrd'        => 'nullable|string|max:500',
+        ], [
+            'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
+            'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
         $lamaran = $this->getLamaran($id_lamaran);
@@ -180,7 +189,7 @@ class LamaranDetailController extends Controller
             'id_lamaran'        => $id_lamaran,
             'tanggal_wawancara' => $request->tanggal_wawancara,
             'lokasi'            => $request->lokasi ?? '-',
-            'interviewer'       => $request->interviewer ?? auth('hrd')->user()->email,
+            'interviewer'       => trim((string) $request->interviewer),
             'status_wawancara'  => 'Terjadwal',
             'format_wawancara'  => $request->format_wawancara ?? 'Online',
             'link_meeting'      => $request->link_meeting,

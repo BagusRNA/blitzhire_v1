@@ -212,6 +212,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $jpgFile,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ]);
 
         $response->assertSessionHasErrors(['file_dokumen']);
@@ -233,6 +234,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $pdfFile,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ]);
 
         $response->assertRedirect('/pelamar/dashboard');
@@ -255,6 +257,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
                 'file_dokumen' => $pdfFile,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-aktif']],
             ]);
 
         $response->assertSessionHasErrors(['duplicate']);
@@ -379,6 +382,7 @@ class QATestCasesFase6Test extends TestCase
                 'tanggal_wawancara' => '2026-10-15T10:00',
                 'link_meeting'      => 'https://meet.google.com/test-baru',
                 'format_wawancara'  => 'Online',
+                'interviewer'       => 'HR Director',
                 'alasan_hrd'        => 'Disetujui sesuai ketersediaan ruangan',
             ]);
 
@@ -443,6 +447,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$lowonganBaru->id_lowongan}/apply", [
                 'file_dokumen' => $emptyPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ]);
 
         $lamaranBaru = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
@@ -630,6 +635,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
                 'file_dokumen' => $blankPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaranBlank = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
@@ -648,6 +654,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
                 'file_dokumen' => $unrelatedPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaranUnrelated = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)
@@ -667,6 +674,7 @@ class QATestCasesFase6Test extends TestCase
             ->post("/pelamar/jobs/{$lowonganDev->id_lowongan}/apply", [
                 'file_dokumen' => $goodPdf,
                 'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [['platform' => 'LinkedIn', 'link_sosmed' => 'https://linkedin.com/in/pelamar-baru']],
             ])->assertRedirect('/pelamar/dashboard');
 
         $lamaranGood = Lamaran::where('id_pelamar', $this->pelamarBaru->id_pelamar)

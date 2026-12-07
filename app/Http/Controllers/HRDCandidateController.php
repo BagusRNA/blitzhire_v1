@@ -46,12 +46,16 @@ class HRDCandidateController extends Controller
     public function scheduleInterview(Request $request, $id_lamaran)
     {
         $request->validate([
-            'tanggal_wawancara' => 'required|date',
+            'tanggal_wawancara' => ['required', 'date', 'regex:/\d{2}:\d{2}/'],
             'lokasi'            => 'nullable|string|max:150',
             'interviewer'       => 'required|string|max:100',
             'format_wawancara'  => 'required|in:Online',
             'link_meeting'      => 'nullable|max:225',
             'catatan'           => 'nullable|string',
+        ], [
+            'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
+            'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
         $jadwal = JadwalWawancara::create([

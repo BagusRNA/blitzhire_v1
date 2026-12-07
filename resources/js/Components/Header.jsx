@@ -50,7 +50,11 @@ export default function Header() {
                                                 type="button"
                                                 className="header-user-btn"
                                             >
-                                                <div className="header-user-avatar-placeholder"></div>
+                                                <div className="header-user-avatar-placeholder">
+                                                    {user?.foto_profil && (
+                                                        <img src={`/storage/${user.foto_profil}`} alt="Profil" className="avatar-img-cover" />
+                                                    )}
+                                                </div>
                                                 <span>
                                                     {isHRD ? 'Admin/HRD' : 'Pelamar'}
                                                 </span>

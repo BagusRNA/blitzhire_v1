@@ -63,7 +63,11 @@ export default function PelamarLayout({ title, children }) {
                                     type="button"
                                     className="portal-user-badge flex items-center gap-2 cursor-pointer focus:outline-none"
                                 >
-                                    <div className="portal-user-badge-icon"></div>
+                                    <div className="portal-user-badge-icon">
+                                        {user?.foto_profil && (
+                                            <img src={`/storage/${user.foto_profil}`} alt="Profil" className="avatar-img-cover" />
+                                        )}
+                                    </div>
                                     <span className="font-semibold text-xs text-gray-900 tracking-wide">
                                         {user?.nama_lengkap ? user.nama_lengkap.split(' ')[0] : 'Pelamar'}
                                     </span>
@@ -102,10 +106,14 @@ export default function PelamarLayout({ title, children }) {
                         {/* User Profile Info Box */}
                         <div className="pelamar-user-box">
                             <div className="pelamar-avatar">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-gray-700">
-                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                                    <circle cx="12" cy="7" r="4"></circle>
-                                </svg>
+                                {user?.foto_profil ? (
+                                    <img src={`/storage/${user.foto_profil}`} alt="Foto Profil" className="avatar-img-cover" />
+                                ) : (
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-gray-700">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="12" cy="7" r="4"></circle>
+                                    </svg>
+                                )}
                             </div>
                             <div className="pelamar-user-meta">
                                 <p className="pelamar-email" title={email}>

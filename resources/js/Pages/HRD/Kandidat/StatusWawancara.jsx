@@ -77,6 +77,11 @@ export default function StatusWawancara({ lamaran, jadwalTerakhir, pengajuanPela
                     />
 
                     <InfoCard
+                        label="Pewawancara"
+                        value={jadwalTerakhir?.interviewer || '—'}
+                    />
+
+                    <InfoCard
                         label="Link Wawancara / Lokasi"
                         value={jadwalTerakhir?.format_wawancara === 'Online' 
                             ? (jadwalTerakhir?.link_meeting || '—') 

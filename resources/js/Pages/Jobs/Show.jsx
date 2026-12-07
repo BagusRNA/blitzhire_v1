@@ -4,7 +4,7 @@ import Header from '@/Components/Header';
 import Footer from '@/Components/Footer';
 import PelamarModal from '@/Components/PelamarModal';
 
-export default function JobShow({ job, hasActiveApplication = false, pelamarSosialMedia = [] }) {
+export default function JobShow({ job, hasActiveApplication = false, applicationStatus = null, wasRejectedBefore = false, pelamarSosialMedia = [] }) {
     const { auth, flash = {} } = usePage().props;
     const isHRD = Boolean(auth?.user && ('id_hrd' in auth.user || auth.user.role === 'hrd'));
     const pelamar = auth?.user && 'id_pelamar' in auth.user ? auth.user : null;
@@ -141,28 +141,52 @@ export default function JobShow({ job, hasActiveApplication = false, pelamarSosi
                                 </span>
                             </div>
                         ) : hasActiveApplication ? (
+                            applicationStatus === 'Diterima' ? (
+                                <div className="flex flex-col items-end">
+                                    <button
+                                        type="button"
+                                        disabled
+                                        className="px-4 py-2.5 rounded bg-green-100 text-green-800 text-xs font-bold uppercase tracking-wider cursor-not-allowed border border-green-400 flex items-center gap-1.5"
+                                        title="Lamaran Anda untuk lowongan ini sudah diterima"
+                                    >
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        Diterima
+                                    </button>
+                                    <span className="text-[11px] text-green-700 font-semibold mt-1">
+                                        Selamat! Anda telah diterima pada posisi ini.
+                                    </span>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col items-end">
+                                    <button 
+                                        type="button"
+                                        disabled
+                                        className="px-4 py-2.5 rounded bg-gray-200 text-gray-600 text-xs font-bold uppercase tracking-wider cursor-not-allowed border border-gray-300 flex items-center gap-1.5"
+                                        title="Anda sudah mendaftar lowongan ini dan sedang diproses oleh HRD"
+                                    >
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        Sudah Dilamar (Sedang Diproses)
+                                    </button>
+                                    <span className="text-[11px] text-gray-500 mt-1">
+                                        Lamaran Anda sedang dalam peninjauan oleh HRD.
+                                    </span>
+                                </div>
+                            )
+                        ) : (
                             <div className="flex flex-col items-end">
                                 <button 
-                                    type="button"
-                                    disabled
-                                    className="px-4 py-2.5 rounded bg-gray-200 text-gray-600 text-xs font-bold uppercase tracking-wider cursor-not-allowed border border-gray-300 flex items-center gap-1.5"
-                                    title="Anda sudah mendaftar lowongan ini dan sedang diproses oleh HRD"
+                                    id="apply-now-btn"
+                                    onClick={handleOpenApply}
+                                    className="btn-primary cursor-pointer"
                                 >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                    Sudah Dilamar (Sedang Diproses)
+                                    Apply Now
                                 </button>
-                                <span className="text-[11px] text-gray-500 mt-1">
-                                    Lamaran Anda sedang dalam peninjauan oleh HRD.
-                                </span>
+                                {wasRejectedBefore && (
+                                    <div className="job-rejected-notice">
+                                        Anda pernah ditolak pada posisi ini sebelumnya. Anda tetap dapat mengajukan lamaran kembali.
+                                    </div>
+                                )}
                             </div>
-                        ) : (
-                            <button 
-                                id="apply-now-btn"
-                                onClick={handleOpenApply}
-                                className="btn-primary cursor-pointer"
-                            >
-                                Apply Now
-                            </button>
                         )}
                     </div>
 
@@ -197,9 +221,14 @@ export default function JobShow({ job, hasActiveApplication = false, pelamarSosi
                 maxWidth="max-w-lg"
             >
                 <form onSubmit={submitApplication} className="job-apply-form">
-                    {(errors.duplicate || errors.closed || flash?.error) && (
+                    {(errors.duplicate || errors.closed || errors.sosial_media || flash?.error) && (
                         <div className="p-3 mb-4 bg-red-50 border border-red-300 text-red-700 text-xs font-semibold rounded">
-                            {errors.duplicate || errors.closed || flash?.error}
+                            {errors.duplicate || errors.closed || errors.sosial_media || flash?.error}
+                        </div>
+                    )}
+                    {wasRejectedBefore && (
+                        <div className="p-3 mb-4 bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium rounded">
+                            Catatan: Anda pernah ditolak pada posisi ini sebelumnya. Pastikan CV dan data pendukung telah diperbarui sebelum melamar kembali.
                         </div>
                     )}
                     <div className="form-group">
@@ -268,10 +297,12 @@ export default function JobShow({ job, hasActiveApplication = false, pelamarSosi
                         {errors.domisili && <p className="form-error-base">{errors.domisili}</p>}
                     </div>
 
-                    {/* Input Link Social Media Pelamar (Pelamar 12) */}
+                    {/* Input Link Social Media Pelamar (Pelamar 12 - Wajib) */}
                     <div className="form-group">
                         <div className="flex items-center justify-between mb-1">
-                            <label className="form-label-base mb-0">Link Social Media</label>
+                            <label className="form-label-base mb-0">
+                                Link Social Media <span className="text-red-600">*</span>
+                            </label>
                             <button
                                 type="button"
                                 onClick={handleAddSocialMedia}
@@ -303,6 +334,7 @@ export default function JobShow({ job, hasActiveApplication = false, pelamarSosi
                                             className="form-input-base flex-1"
                                             value={sm.link_sosmed}
                                             onChange={(e) => handleChangeSocialMedia(idx, 'link_sosmed', e.target.value)}
+                                            required={idx === 0 || (data.sosial_media || []).length === 1}
                                         />
                                         {(data.sosial_media || []).length > 1 && (
                                             <button

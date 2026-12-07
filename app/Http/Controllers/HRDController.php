@@ -77,15 +77,27 @@ class HRDController extends Controller
     {
         $lamaran = Lamaran::with(['pelamar', 'lowongan', 'dokumen', 'wawancara', 'penawaran'])
             ->orderBy('tanggal_lamaran', 'desc')
+            ->orderBy('id_lamaran', 'desc')
             ->get();
 
-        // Cari lamaran yang pelamarnya telah mengonfirmasi/menerima jadwal wawancara (HRD 9)
+        // Cari lamaran yang pelamarnya telah mengonfirmasi/menerima jadwal wawancara aktif (HRD 9)
         $confirmedInterviews = $lamaran->filter(function ($item) {
-            $latest = $item->wawancara->last();
-            return $latest && (
-                $latest->status_wawancara === 'Terkonfirmasi' ||
-                str_contains($latest->catatan ?? '', '[Pelamar]: Telah mengonfirmasi')
-            );
+            if (!in_array($item->status_lamaran, ['Wawancara', 'Interview'])) {
+                return false;
+            }
+            $latest = $item->wawancara
+                ->where('status_wawancara', '!=', 'Dibatalkan')
+                ->sortByDesc('id_wawancara')
+                ->first();
+            return $latest
+                && !in_array($latest->status_wawancara, ['Selesai', 'Dibatalkan', 'Ditunda'])
+                && (
+                    $latest->status_wawancara === 'Terkonfirmasi' ||
+                    str_contains($latest->catatan ?? '', '[Pelamar]: Telah mengonfirmasi')
+                );
+        })->sortByDesc(function ($item) {
+            $latest = $item->wawancara->sortByDesc('id_wawancara')->first();
+            return $latest?->updated_at?->timestamp ?? $latest?->id_wawancara ?? 0;
         })->values();
 
         return Inertia::render('HRD/ManajemenKandidat', [
@@ -378,17 +390,35 @@ class HRDController extends Controller
         $request->validate([
             'nama_pengguna' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:hrd,email,' . $hrd->id_hrd . ',id_hrd',
+            'foto_profil' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
             'nama_pengguna.required' => 'Nama pengguna harus diisi.',
             'email.required' => 'Email harus diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah digunakan oleh akun lain.',
+            'foto_profil.image' => 'File foto profil harus berupa gambar.',
+            'foto_profil.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+            'foto_profil.max' => 'Ukuran foto profil maksimal 2MB.',
         ]);
 
         $data = [
             'nama_pengguna' => $request->nama_pengguna,
             'email' => $request->email,
         ];
+
+        if ($request->boolean('hapus_foto')) {
+            if ($hrd->foto_profil && Storage::disk('public')->exists($hrd->foto_profil)) {
+                Storage::disk('public')->delete($hrd->foto_profil);
+            }
+            $data['foto_profil'] = null;
+        }
+
+        if ($request->hasFile('foto_profil')) {
+            if ($hrd->foto_profil && Storage::disk('public')->exists($hrd->foto_profil)) {
+                Storage::disk('public')->delete($hrd->foto_profil);
+            }
+            $data['foto_profil'] = $request->file('foto_profil')->store('profile-photos/hrd', 'public');
+        }
 
         if ($request->filled('kata_sandi')) {
             $request->validate([

@@ -13,7 +13,7 @@ class Pelamar extends Authenticatable
     protected $primaryKey = 'id_pelamar';
 
     protected $fillable = [
-        'nama_lengkap', 'email', 'kata_sandi', 'nomor_hp', 'alamat', 'pendidikan_terakhir'
+        'nama_lengkap', 'email', 'kata_sandi', 'nomor_hp', 'alamat', 'pendidikan_terakhir', 'foto_profil'
     ];
     protected $hidden = ['kata_sandi'];
 

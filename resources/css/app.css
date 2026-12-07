@@ -1715,6 +1715,40 @@
     .hrd-job-draft-icon {
         @apply w-3.5 h-3.5 border border-gray-600 rounded-sm inline-flex items-center justify-center text-[10px] leading-none;
     }
+
+    /* ================================================
+       PROFILE PHOTO, KEYWORD COUNT & STATUS HELPERS
+       ================================================ */
+    .avatar-img-cover {
+        @apply w-full h-full object-cover rounded-sm;
+    }
+    .profile-avatar-box {
+        @apply relative w-16 h-16 rounded-full overflow-hidden bg-orange-500 text-white flex items-center justify-center text-2xl font-black shadow-sm flex-shrink-0 border border-gray-200;
+    }
+    .profile-avatar-img {
+        @apply w-full h-full object-cover;
+    }
+    .profile-avatar-controls {
+        @apply flex flex-wrap items-center gap-2 mt-2;
+    }
+    .profile-photo-btn {
+        @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-md border border-gray-800 bg-white text-gray-900 hover:bg-gray-100 transition cursor-pointer;
+    }
+    .profile-photo-remove-btn {
+        @apply inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 transition cursor-pointer;
+    }
+    .hrd-config-count-badge {
+        @apply inline-flex items-center px-2 py-0.5 rounded bg-gray-100 border border-gray-300 text-[10px] font-bold text-gray-700 uppercase tracking-wider;
+    }
+    .hrd-config-total-badge {
+        @apply inline-flex items-center px-2.5 py-1 rounded bg-black text-white text-[11px] font-bold uppercase tracking-wider;
+    }
+    .job-rejected-notice {
+        @apply mt-2 p-2.5 rounded border border-amber-300 bg-amber-50 text-amber-900 text-xs font-medium max-w-xs text-right;
+    }
+    .doc-delete-btn {
+        @apply px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 transition cursor-pointer;
+    }
 }
 
 

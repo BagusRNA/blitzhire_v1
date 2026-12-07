@@ -12,8 +12,42 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     // Filter controls: selection in dropdown vs applied filter
     const [selectedTipe, setSelectedTipe] = useState("Semua");
     const [selectedStatus, setSelectedStatus] = useState("Semua");
+    const [selectedBulan, setSelectedBulan] = useState("Semua");
+    const [selectedTahun, setSelectedTahun] = useState("Semua");
     const [appliedTipe, setAppliedTipe] = useState("Semua");
     const [appliedStatus, setAppliedStatus] = useState("Semua");
+    const [appliedBulan, setAppliedBulan] = useState("Semua");
+    const [appliedTahun, setAppliedTahun] = useState("Semua");
+
+    const monthOptions = [
+        { value: "1", label: "Januari" },
+        { value: "2", label: "Februari" },
+        { value: "3", label: "Maret" },
+        { value: "4", label: "April" },
+        { value: "5", label: "Mei" },
+        { value: "6", label: "Juni" },
+        { value: "7", label: "Juli" },
+        { value: "8", label: "Agustus" },
+        { value: "9", label: "September" },
+        { value: "10", label: "Oktober" },
+        { value: "11", label: "November" },
+        { value: "12", label: "Desember" },
+    ];
+
+    const yearOptions = Array.from(
+        new Set([
+            String(new Date().getFullYear()),
+            ...pelamar
+                .map((p) => {
+                    if (!p.tanggal_lamaran) return null;
+                    const match = String(p.tanggal_lamaran).match(/^(\d{4})/);
+                    if (match) return match[1];
+                    const d = new Date(p.tanggal_lamaran);
+                    return Number.isNaN(d.getTime()) ? null : String(d.getFullYear());
+                })
+                .filter(Boolean),
+        ])
+    ).sort((a, b) => Number(b) - Number(a));
 
     // Modal state for delete confirmation (IR10 / TC56 & TC57)
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -32,13 +66,31 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     const handleApplyFilter = () => {
         setAppliedTipe(selectedTipe);
         setAppliedStatus(selectedStatus);
+        setAppliedBulan(selectedBulan);
+        setAppliedTahun(selectedTahun);
     };
 
     const handleResetFilter = () => {
         setSelectedTipe("Semua");
         setSelectedStatus("Semua");
+        setSelectedBulan("Semua");
+        setSelectedTahun("Semua");
         setAppliedTipe("Semua");
         setAppliedStatus("Semua");
+        setAppliedBulan("Semua");
+        setAppliedTahun("Semua");
+    };
+
+    const extractMonthYear = (dateVal) => {
+        if (!dateVal) return { month: null, year: null };
+        const str = String(dateVal);
+        const match = str.match(/^(\d{4})-(\d{1,2})/);
+        if (match) {
+            return { year: String(Number(match[1])), month: String(Number(match[2])) };
+        }
+        const d = new Date(dateVal);
+        if (Number.isNaN(d.getTime())) return { month: null, year: null };
+        return { year: String(d.getFullYear()), month: String(d.getMonth() + 1) };
     };
 
     // Filter logic
@@ -65,6 +117,12 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
             } else {
                 if (item.status_lamaran !== appliedStatus) return false;
             }
+        }
+
+        if (appliedBulan !== "Semua" || appliedTahun !== "Semua") {
+            const { month, year } = extractMonthYear(item.tanggal_lamaran);
+            if (appliedBulan !== "Semua" && month !== appliedBulan) return false;
+            if (appliedTahun !== "Semua" && year !== appliedTahun) return false;
         }
 
         return true;
@@ -127,11 +185,24 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
         params.append("format", "print");
         if (appliedTipe !== "Semua") params.append("type", appliedTipe);
         if (appliedStatus !== "Semua") params.append("status", appliedStatus);
+        if (appliedBulan !== "Semua") params.append("bulan", appliedBulan);
+        if (appliedTahun !== "Semua") params.append("tahun", appliedTahun);
         if (selectedFilteredIds.length > 0) {
             params.append("ids", selectedFilteredIds.join(","));
         }
         window.open(`/hrd/laporan/${type}?${params.toString()}`, "_blank");
     };
+
+    const hasActiveFilters =
+        appliedTipe !== "Semua" ||
+        appliedStatus !== "Semua" ||
+        appliedBulan !== "Semua" ||
+        appliedTahun !== "Semua";
+
+    const appliedBulanLabel =
+        appliedBulan === "Semua"
+            ? "Semua"
+            : (monthOptions.find((m) => m.value === appliedBulan)?.label || appliedBulan);
 
     return (
         <HRDLayout title="Manajemen Data">
@@ -194,6 +265,34 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                             <option value="Pending">Pending</option>
                         </select>
 
+                        <select
+                            className="hrd-filter-select"
+                            value={selectedBulan}
+                            onChange={(e) => setSelectedBulan(e.target.value)}
+                            aria-label="Filter Bulan"
+                        >
+                            <option value="Semua">Semua Bulan</option>
+                            {monthOptions.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                    {m.label}
+                                </option>
+                            ))}
+                        </select>
+
+                        <select
+                            className="hrd-filter-select"
+                            value={selectedTahun}
+                            onChange={(e) => setSelectedTahun(e.target.value)}
+                            aria-label="Filter Tahun"
+                        >
+                            <option value="Semua">Semua Tahun</option>
+                            {yearOptions.map((y) => (
+                                <option key={y} value={y}>
+                                    {y}
+                                </option>
+                            ))}
+                        </select>
+
                         <button
                             type="button"
                             onClick={handleApplyFilter}
@@ -202,7 +301,7 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                             Filter
                         </button>
 
-                        {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
+                        {hasActiveFilters && (
                             <button
                                 type="button"
                                 onClick={handleResetFilter}
@@ -215,12 +314,12 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                 </div>
 
                 {/* Filter & selection info indicator */}
-                {(appliedTipe !== "Semua" || appliedStatus !== "Semua" || selectedFilteredIds.length > 0) && (
+                {(hasActiveFilters || selectedFilteredIds.length > 0) && (
                     <div className="mb-3 text-xs text-gray-600 bg-gray-100 p-2 rounded flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-3">
-                            {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
+                            {hasActiveFilters && (
                                 <span>
-                                    Filter Aktif: Tipe = <strong>{appliedTipe}</strong> | Status = <strong>{appliedStatus}</strong> (Ditemukan: {filteredPelamar.length} data)
+                                    Filter Aktif: Tipe = <strong>{appliedTipe}</strong> | Status = <strong>{appliedStatus}</strong> | Periode = <strong>{appliedBulanLabel} {appliedTahun === "Semua" ? "(Semua Tahun)" : appliedTahun}</strong> (Ditemukan: {filteredPelamar.length} data)
                                 </span>
                             )}
                             {selectedFilteredIds.length > 0 && (
@@ -239,7 +338,7 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                                     Batal Pilih
                                 </button>
                             )}
-                            {(appliedTipe !== "Semua" || appliedStatus !== "Semua") && (
+                            {hasActiveFilters && (
                                 <button onClick={handleResetFilter} className="text-blue-600 hover:underline text-xs cursor-pointer">
                                     Hapus Filter
                                 </button>
