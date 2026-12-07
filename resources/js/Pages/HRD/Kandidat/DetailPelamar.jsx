@@ -3,7 +3,7 @@ import { router, Link, useForm } from '@inertiajs/react';
 import KandidatDetailLayout from '@/Components/HRD/KandidatDetailLayout';
 import InfoCard from '@/Components/InfoCard';
 
-export default function DetailPelamar({ lamaran }) {
+export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandidat' }) {
     const pelamar = lamaran.pelamar;
     const sosmed = pelamar?.sosial_media || pelamar?.sosialMedia || [];
     
@@ -78,7 +78,7 @@ export default function DetailPelamar({ lamaran }) {
     const isStatusKandidatStage = ['Pending', 'Dokumen', 'Dokumen Tambahan', 'Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
 
     return (
-        <KandidatDetailLayout title={isStatusKandidatStage ? 'Status Kandidat' : 'Detail Pelamar'} lamaran={lamaran}>
+        <KandidatDetailLayout title={isStatusKandidatStage ? 'Status Kandidat' : 'Detail Pelamar'} lamaran={lamaran} backUrl={backUrl}>
             <div className="kandidat-flow">
 
                 {/* Status Banner */}

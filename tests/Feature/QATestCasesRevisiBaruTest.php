@@ -331,4 +331,226 @@ class QATestCasesRevisiBaruTest extends TestCase
         $lamaranGood = Lamaran::where('id_pelamar', $this->pelamar2->id_pelamar)->firstOrFail();
         $this->assertGreaterThan(50.0, (float) $lamaranGood->skor_kecocokan);
     }
+
+    /**
+     * HRD 29: Konfirmasi hapus data di Manajemen Data menghapus data lamaran dari database
+     */
+    public function test_hrd29_hapus_data_manajemen_data_menghapus_dari_database()
+    {
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar1->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-04',
+            'status_lamaran' => 'Screening',
+            'skor_kecocokan' => 75.0,
+        ]);
+
+        $response = $this->actingAs($this->hrd, 'hrd')
+            ->delete("/hrd/manajemen-data/{$lamaran->id_lamaran}");
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success', 'Data pelamar berhasil dihapus.');
+
+        $this->assertDatabaseMissing('lamaran', [
+            'id_lamaran' => $lamaran->id_lamaran,
+        ]);
+    }
+
+    /**
+     * HRD 30: Tombol kembali pada Detail Pelamar yang dibuka dari Dashboard HRD mengarah ke Dashboard
+     */
+    public function test_hrd30_detail_pelamar_dari_dashboard_kembali_ke_dashboard()
+    {
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar1->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-04',
+            'status_lamaran' => 'Screening',
+            'skor_kecocokan' => 82.0,
+        ]);
+
+        // Dari Dashboard (?from=dashboard) -> backUrl ke /hrd/dashboard
+        $fromDashboard = $this->actingAs($this->hrd, 'hrd')
+            ->get("/hrd/kandidat/{$lamaran->id_lamaran}/detail?from=dashboard");
+        $fromDashboard->assertStatus(200);
+        $fromDashboard->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Kandidat/DetailPelamar')
+            ->where('backUrl', '/hrd/dashboard')
+        );
+
+        // Dari Referer Dashboard tanpa query param -> backUrl ke /hrd/dashboard
+        $fromReferer = $this->actingAs($this->hrd, 'hrd')
+            ->from('/hrd/dashboard')
+            ->get("/hrd/kandidat/{$lamaran->id_lamaran}/detail");
+        $fromReferer->assertStatus(200);
+        $fromReferer->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Kandidat/DetailPelamar')
+            ->where('backUrl', '/hrd/dashboard')
+        );
+
+        // Dari Manajemen Kandidat -> backUrl tetap ke /hrd/manajemen-kandidat
+        $fromKandidat = $this->actingAs($this->hrd, 'hrd')
+            ->from('/hrd/manajemen-kandidat')
+            ->get("/hrd/kandidat/{$lamaran->id_lamaran}/detail");
+        $fromKandidat->assertStatus(200);
+        $fromKandidat->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/Kandidat/DetailPelamar')
+            ->where('backUrl', '/hrd/manajemen-kandidat')
+        );
+    }
+
+    /**
+     * HRD 31: Kategori dan kata kunci konfigurasi penilaian tersimpan ke tabel kategori dan kata_kunci
+     */
+    public function test_hrd31_kategori_dan_kata_kunci_tersimpan_di_database()
+    {
+        Storage::fake('local');
+
+        $payload = [
+            'thresholds' => [
+                ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => '68%'],
+                ['label' => 'Skor Auto-Reject', 'key' => 'auto_reject', 'value' => '38%'],
+                ['label' => 'Skor Minimum tanpa Screening', 'key' => 'auto_pass', 'value' => '88%'],
+            ],
+            'categories' => [
+                ['name' => 'Pendidikan', 'weight' => '25%', 'chips' => ['S1', 'SISTEM INFORMASI']],
+                ['name' => 'Technical Skills', 'weight' => '75%', 'chips' => ['Laravel', 'React']],
+            ],
+        ];
+
+        $saveResp = $this->actingAs($this->hrd, 'hrd')
+            ->post('/hrd/konfigurasi-penilaian', $payload);
+        $saveResp->assertRedirect();
+        $saveResp->assertSessionHas('success', 'Konfigurasi penilaian berhasil disimpan.');
+
+        $this->assertDatabaseHas('konfigurasi', [
+            'Skor_min' => 68,
+            'Skor_gagal_otomatis' => 38,
+            'Skor_lolos_otomatis' => 88,
+        ]);
+
+        $this->assertDatabaseHas('kategori', [
+            'nama_kategori' => 'Pendidikan',
+            'bobot' => '25%',
+            'urutan' => '1',
+        ]);
+        $this->assertDatabaseHas('kategori', [
+            'nama_kategori' => 'Technical Skills',
+            'bobot' => '75%',
+            'urutan' => '2',
+        ]);
+
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'S1']);
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'SISTEM INFORMASI']);
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'Laravel']);
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'React']);
+
+        // Simpan ulang dengan data baru -> data lama diganti bersih tanpa duplikat/sisa
+        $updatePayload = [
+            'thresholds' => [
+                ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => '72%'],
+                ['label' => 'Skor Auto-Reject', 'key' => 'auto_reject', 'value' => '42%'],
+                ['label' => 'Skor Minimum tanpa Screening', 'key' => 'auto_pass', 'value' => '90%'],
+            ],
+            'categories' => [
+                ['name' => 'Pendidikan', 'weight' => '40%', 'chips' => ['S2']],
+                ['name' => 'Technical Skills', 'weight' => '60%', 'chips' => ['PostgreSQL']],
+            ],
+        ];
+
+        $this->actingAs($this->hrd, 'hrd')
+            ->post('/hrd/konfigurasi-penilaian', $updatePayload)
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('kata_kunci', ['kata_kunci' => 'SISTEM INFORMASI']);
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'S2']);
+        $this->assertDatabaseHas('kata_kunci', ['kata_kunci' => 'PostgreSQL']);
+
+        // Hapus file JSON agar memastikan GET memuat langsung dari database
+        Storage::disk('local')->delete('konfigurasi_penilaian.json');
+
+        $reloadResp = $this->actingAs($this->hrd, 'hrd')
+            ->get('/hrd/konfigurasi-penilaian');
+        $reloadResp->assertStatus(200);
+        $reloadResp->assertInertia(fn (Assert $page) => $page
+            ->component('HRD/KonfigurasiPenilaian')
+            ->where('thresholds.0.value', '72%')
+            ->where('categories.0.name', 'Pendidikan')
+            ->where('categories.0.weight', '40%')
+            ->where('categories.0.chips', ['S2'])
+            ->where('categories.1.chips', ['PostgreSQL'])
+        );
+    }
+
+    /**
+     * Ekstraksi PDF berbasis Identity-H / ToUnicode CMap (seperti Microsoft Print to PDF / Word)
+     * tetap terbaca akurat dan tidak 0%.
+     */
+    public function test_tounicode_cmap_hex_pdf_terbaca_dan_mendapat_skor(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->hrd, 'hrd')->post('/hrd/konfigurasi-penilaian', [
+            'thresholds' => [
+                ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => '60%'],
+            ],
+            'categories' => [
+                ['name' => 'Pendidikan', 'weight' => '100%', 'chips' => ['SISTEM INFORMASI', 'SQL']],
+            ],
+        ])->assertSessionHas('success');
+
+        // Bangun PDF valid dengan ToUnicode CMap & hex glyph IDs [<0001><0002>...] TJ
+        // Mapping: 0001='S', 0002='I', 0003='T', 0004='E', 0005='M', 0006=' ', 0007='N', 0008='F',
+        //          0009='O', 000A='R', 000B='A', 000C='Q', 000D='L', 000E='Y'
+        // Teks: "SISTEM INFORMASI ANALYST SQL"
+        $cmap = "/CIDInit /ProcSet findresource begin\n"
+            . "12 dict begin begincmap\n"
+            . "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+            . "/CMapName /Adobe-Identity-UCS def /CMapType 2 def\n"
+            . "1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+            . "14 beginbfchar\n"
+            . "<0001> <0053> <0002> <0049> <0003> <0054> <0004> <0045> <0005> <004D>\n"
+            . "<0006> <0020> <0007> <004E> <0008> <0046> <0009> <004F> <000A> <0052>\n"
+            . "<000B> <0041> <000C> <0051> <000D> <004C> <000E> <0059>\n"
+            . "endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
+
+        $hexText = '<0001><0002><0001><0003><0004><0005><0006>'
+            . '<0002><0007><0008><0009><000A><0005><000B><0001><0002><0006>'
+            . '<000B><0007><000B><000D><000E><0001><0003><0006>'
+            . '<0001><000C><000D>';
+        $contentStream = gzcompress("BT /F1 12 Tf 72 720 Td [{$hexText}] TJ ET");
+
+        $objects = [
+            1 => "<< /Type /Catalog /Pages 2 0 R >>",
+            2 => "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+            3 => "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>",
+            4 => "<< /Type /Font /Subtype /Type0 /BaseFont /CustomFont /Encoding /Identity-H /ToUnicode 5 0 R >>",
+            5 => "<< /Length " . strlen($cmap) . " >>\nstream\n{$cmap}\nendstream",
+            6 => "<< /Filter /FlateDecode /Length " . strlen($contentStream) . " >>\nstream\n{$contentStream}\nendstream",
+        ];
+
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+        foreach ($objects as $num => $body) {
+            $offsets[$num] = strlen($pdf);
+            $pdf .= "{$num} 0 obj\n{$body}\nendobj\n";
+        }
+        $xrefOffset = strlen($pdf);
+        $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
+        foreach ($objects as $num => $_) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$num]);
+        }
+        $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n{$xrefOffset}\n%%EOF";
+
+        $uploaded = UploadedFile::fake()->createWithContent('cv_identity_h.pdf', $pdf);
+
+        $this->actingAs($this->pelamar1, 'pelamar')
+            ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
+                'file_dokumen' => $uploaded,
+                'jenis_dokumen' => 'CV / Resume',
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $lamaran = Lamaran::where('id_pelamar', $this->pelamar1->id_pelamar)->firstOrFail();
+        $this->assertGreaterThan(50.0, (float) $lamaran->skor_kecocokan);
+    }
 }

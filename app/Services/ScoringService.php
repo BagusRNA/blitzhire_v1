@@ -6,6 +6,7 @@ use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\Konfigurasi;
 use Illuminate\Support\Facades\Storage;
+use Smalot\PdfParser\Parser;
 
 class ScoringService
 {
@@ -27,75 +28,156 @@ class ScoringService
         }
 
         $isPdf = str_starts_with(ltrim($content), '%PDF-');
+
+        if ($isPdf) {
+            try {
+                $parser = new Parser();
+                $pdf = $parser->parseContent($content);
+                return $this->normalizeExtractedText((string) $pdf->getText());
+            } catch (\Throwable $e) {
+                // Fall back to lightweight stream extraction for minimal/malformed synthetic PDFs
+            }
+        }
+
+        return $this->extractTextFromRawStreams($content, $isPdf);
+    }
+
+    private function extractTextFromRawStreams(string $content, bool $isPdf): string
+    {
         $text = '';
 
         // Check for PDF stream blocks and extract text operators (Tj / TJ / ' / ")
         if (preg_match_all('#stream(?:\r\n|\n|\r)(.*?)(?:\r\n|\n|\r)?endstream#s', $content, $matches)) {
             foreach ($matches[1] as $stream) {
-                $data = $stream;
-                $decompressed = false;
-                $uncompressed = @gzuncompress($stream);
-                if ($uncompressed !== false) {
-                    $data = $uncompressed;
-                    $decompressed = true;
-                } else {
-                    $inflated = @gzinflate($stream);
-                    if ($inflated !== false) {
-                        $data = $inflated;
-                        $decompressed = true;
-                    }
-                }
+                $data = $this->decompressPdfStream($stream);
 
-                // Skip binary streams (e.g. embedded images/fonts) that do not contain PDF text blocks
-                if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $data) && !str_contains($data, 'BT')) {
+                // Skip binary streams (e.g. embedded images/fonts) that do not contain genuine PDF text blocks
+                $hasBinaryBytes = preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $data) === 1;
+                $hasTextBlock = preg_match('/(?:^|\s)BT(?:\s|$).*?(?:^|\s)ET(?:\s|$)/s', $data) === 1;
+                if ($hasBinaryBytes && !$hasTextBlock) {
                     continue;
                 }
 
-                // Extract literal string operators: (text) Tj, (text) ', (text) "
-                if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $data, $textMatches)) {
-                    foreach ($textMatches[1] as $rawStr) {
-                        $decoded = $this->unescapePdfString($rawStr);
-                        if ($decoded !== '') {
-                            $text .= ' ' . $decoded;
-                        }
-                    }
-                }
-
-                // Extract array text operators: [(text) -20 (more)] TJ
-                if (preg_match_all('#\[(.*?)\]\s*TJ#s', $data, $arrayMatches)) {
-                    foreach ($arrayMatches[1] as $arr) {
-                        if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)#s', $arr, $subMatches)) {
-                            foreach ($subMatches[1] as $rawStr) {
-                                $decoded = $this->unescapePdfString($rawStr);
-                                if ($decoded !== '') {
-                                    $text .= ' ' . $decoded;
-                                }
-                            }
-                        }
-                    }
-                }
+                $text .= ' ' . $this->extractOperatorsFromStreamData($data);
             }
         }
 
         // Also check uncompressed page text outside stream blocks if any
         if ($isPdf && empty(trim($text))) {
-            if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $content, $textMatches)) {
-                foreach ($textMatches[1] as $rawStr) {
-                    $text .= ' ' . $this->unescapePdfString($rawStr);
-                }
-            }
+            $text .= ' ' . $this->extractOperatorsFromStreamData($content);
         }
 
         // Only fall back to plain-text cleaning for non-PDF mock files (never for blank %PDF- files)
         if (!$isPdf && empty(trim($text))) {
             $clean = preg_replace('/[^\x20-\x7E\r\n\t]/', ' ', $content);
-            $clean = trim(preg_replace('/\s+/', ' ', $clean));
+            $clean = trim(preg_replace('/\s+/', ' ', (string) $clean));
             if (strlen($clean) > 0) {
                 $text = $clean;
             }
         }
 
-        return trim(preg_replace('/\s+/', ' ', $text));
+        return $this->normalizeExtractedText($text);
+    }
+
+    private function decompressPdfStream(string $stream): string
+    {
+        foreach ([$stream, trim($stream, "\r\n")] as $candidate) {
+            $uncompressed = @gzuncompress($candidate);
+            if ($uncompressed !== false) {
+                return $uncompressed;
+            }
+
+            $inflated = @gzinflate($candidate);
+            if ($inflated !== false) {
+                return $inflated;
+            }
+        }
+
+        return $stream;
+    }
+
+    private function extractOperatorsFromStreamData(string $data): string
+    {
+        $text = '';
+
+        // Extract literal string operators: (text) Tj, (text) ', (text) "
+        if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)\s*(?:Tj|\'|")#s', $data, $textMatches)) {
+            foreach ($textMatches[1] as $rawStr) {
+                $decoded = $this->unescapePdfString($rawStr);
+                if ($decoded !== '') {
+                    $text .= ' ' . $decoded;
+                }
+            }
+        }
+
+        // Extract hex string operators: <48656C6C6F> Tj
+        if (preg_match_all('#<([0-9A-Fa-f\s]+)>\s*(?:Tj|\'|")#s', $data, $hexMatches)) {
+            foreach ($hexMatches[1] as $rawHex) {
+                $decoded = $this->decodePdfHexString($rawHex);
+                if ($decoded !== '') {
+                    $text .= ' ' . $decoded;
+                }
+            }
+        }
+
+        // Extract array text operators: [(text) -20 <hex>] TJ
+        if (preg_match_all('#\[(.*?)\]\s*TJ#s', $data, $arrayMatches)) {
+            foreach ($arrayMatches[1] as $arr) {
+                if (preg_match_all('#\(((?:\\\\.|[^\\\\)])*)\)|<([0-9A-Fa-f\s]+)>#s', $arr, $subMatches, PREG_SET_ORDER)) {
+                    foreach ($subMatches as $subMatch) {
+                        $decoded = !empty($subMatch[1])
+                            ? $this->unescapePdfString($subMatch[1])
+                            : $this->decodePdfHexString($subMatch[2] ?? '');
+                        if ($decoded !== '') {
+                            $text .= ' ' . $decoded;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $text;
+    }
+
+    private function decodePdfHexString(string $hex): string
+    {
+        $hex = preg_replace('/\s+/', '', $hex);
+        if ($hex === '' || $hex === null) {
+            return '';
+        }
+        if (strlen($hex) % 2 !== 0) {
+            $hex .= '0';
+        }
+
+        $bytes = @hex2bin($hex);
+        if ($bytes === false || $bytes === '') {
+            return '';
+        }
+
+        // Handle UTF-16BE strings when BOM is present
+        if (str_starts_with($bytes, "\xFE\xFF") && function_exists('mb_convert_encoding')) {
+            $utf8 = @mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16BE');
+            return is_string($utf8) ? trim($utf8) : '';
+        }
+
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $bytes);
+        return trim((string) $clean);
+    }
+
+    private function normalizeExtractedText(string $text): string
+    {
+        $text = str_replace(
+            ["\xEF\xAC\x81", "\xEF\xAC\x82", "\xEF\xAC\x80", "\xEF\xAC\x83", "\xEF\xAC\x84", "\xC2\xAD", "\xE2\x80\x8B", "\xEF\xBB\xBF"],
+            ['fi', 'fl', 'ff', 'ffi', 'ffl', '', '', ''],
+            $text
+        );
+
+        $collapsed = @preg_replace('/\s+/u', ' ', $text);
+        if ($collapsed === null) {
+            $collapsed = preg_replace('/\s+/', ' ', $text);
+        }
+
+        return trim((string) $collapsed);
     }
 
     private function unescapePdfString(string $str): string
@@ -151,7 +233,7 @@ class ScoringService
 
         // 1. Dari posisi lowongan
         $posisi = $lowongan->posisi ?? $lowongan->judul_lowongan ?? '';
-        foreach (preg_split('/[\s,;.()\/-]+/', strtolower($posisi)) as $word) {
+        foreach (preg_split('/[\s,;.()\/-]+/', mb_strtolower($posisi, 'UTF-8')) as $word) {
             $word = trim($word);
             if (strlen($word) >= 2 && !in_array($word, $stopwords)) {
                 $keywords[] = $word;
@@ -160,7 +242,7 @@ class ScoringService
 
         // 2. Dari kualifikasi lowongan
         if (!empty($lowongan->kualifikasi)) {
-            $tokens = preg_split('/[\s,;.()\/:\r\n-]+/', strtolower($lowongan->kualifikasi));
+            $tokens = preg_split('/[\s,;.()\/:\r\n-]+/', mb_strtolower($lowongan->kualifikasi, 'UTF-8'));
             foreach ($tokens as $token) {
                 $token = trim($token);
                 if (strlen($token) >= 2 && !in_array($token, $stopwords)) {
@@ -171,7 +253,7 @@ class ScoringService
 
         // 3. Dari deskripsi lowongan
         if (!empty($lowongan->deskripsi)) {
-            $words = preg_split('/[\s,;.()\/:\r\n-]+/', strtolower($lowongan->deskripsi));
+            $words = preg_split('/[\s,;.()\/:\r\n-]+/', mb_strtolower($lowongan->deskripsi, 'UTF-8'));
             foreach ($words as $w) {
                 $w = trim($w);
                 if (strlen($w) > 3 && !in_array($w, $stopwords)) {
@@ -180,26 +262,35 @@ class ScoringService
             }
         }
 
-        // 4. Dari Konfigurasi Kata Kunci HRD (DB + konfigurasi_penilaian.json) jika ada
-        $konfigurasi = Konfigurasi::where('id_lowongan', $lowongan->id_lowongan)->first();
+        // 4. Dari Konfigurasi Kata Kunci HRD (prioritas DB, fallback konfigurasi_penilaian.json)
+        $loadedConfigFromDb = false;
+        $konfigurasi = Konfigurasi::where('id_lowongan', $lowongan->id_lowongan)
+            ->whereHas('kategori')
+            ->first()
+            ?? Konfigurasi::whereNull('id_lowongan')
+                ->whereHas('kategori')
+                ->first()
+            ?? Konfigurasi::whereHas('kategori')->first();
+
         if ($konfigurasi) {
             $kategoriList = $konfigurasi->kategori()->with('kataKunci')->get();
             foreach ($kategoriList as $kategori) {
                 foreach ($kategori->kataKunci as $kk) {
-                    $kWord = strtolower(trim($kk->kata_kunci));
+                    $kWord = mb_strtolower(trim($kk->kata_kunci), 'UTF-8');
                     if (!empty($kWord)) {
                         $keywords[] = $kWord;
+                        $loadedConfigFromDb = true;
                     }
                 }
             }
         }
 
-        if (Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
+        if (!$loadedConfigFromDb && Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
             $savedConfig = json_decode(Storage::disk('local')->get('konfigurasi_penilaian.json'), true);
             if (!empty($savedConfig['categories']) && is_array($savedConfig['categories'])) {
                 foreach ($savedConfig['categories'] as $cat) {
                     foreach ($cat['chips'] ?? [] as $chip) {
-                        $chipWord = strtolower(trim((string) $chip));
+                        $chipWord = mb_strtolower(trim((string) $chip), 'UTF-8');
                         if (!empty($chipWord)) {
                             $keywords[] = $chipWord;
                         }
@@ -215,7 +306,7 @@ class ScoringService
 
         $keywords = array_values(array_unique($keywords));
 
-        $lowerCv = strtolower($trimmedCv);
+        $lowerCv = mb_strtolower($trimmedCv, 'UTF-8');
         $matchedCount = 0;
         $totalKeywords = count($keywords);
 

@@ -18,6 +18,7 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     // Modal state for delete confirmation (IR10 / TC56 & TC57)
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Filter action (TC54, TC55 & HRD 11): only apply when Filter button is clicked
     const handleTipeChange = (val) => {
@@ -96,15 +97,22 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
     };
 
     const confirmDelete = () => {
-        if (!deleteTargetId) return;
+        if (!deleteTargetId || isDeleting) return;
 
-        $deletedId = deleteTargetId;
-        router.delete(route("hrd.manajemen-data.destroy", deleteTargetId), {
+        const deletedId = deleteTargetId;
+        setIsDeleting(true);
+        router.delete(route("hrd.manajemen-data.destroy", deletedId), {
             preserveScroll: true,
             onSuccess: () => {
                 setSelectedIds((prev) => prev.filter((id) => id !== deletedId));
                 closeDeleteModal();
                 alert("Data berhasil dihapus!");
+            },
+            onError: () => {
+                alert("Gagal menghapus data. Silakan coba lagi.");
+            },
+            onFinish: () => {
+                setIsDeleting(false);
             },
         });
     };
@@ -398,16 +406,18 @@ export default function ManajemenData({ pelamar = [], flash: propFlash }) {
                                 <button
                                     type="button"
                                     onClick={closeDeleteModal}
-                                    className="px-4 py-2 text-xs font-bold uppercase rounded border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 tracking-wider"
+                                    disabled={isDeleting}
+                                    className="px-4 py-2 text-xs font-bold uppercase rounded border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 tracking-wider disabled:opacity-50"
                                 >
                                     Tidak
                                 </button>
                                 <button
                                     type="button"
                                     onClick={confirmDelete}
-                                    className="px-4 py-2 text-xs font-bold uppercase rounded bg-red-600 hover:bg-red-700 text-white tracking-wider shadow-xs"
+                                    disabled={isDeleting}
+                                    className="px-4 py-2 text-xs font-bold uppercase rounded bg-red-600 hover:bg-red-700 text-white tracking-wider shadow-xs disabled:opacity-50"
                                 >
-                                    Ya
+                                    {isDeleting ? "Menghapus..." : "Ya"}
                                 </button>
                             </div>
                         </div>

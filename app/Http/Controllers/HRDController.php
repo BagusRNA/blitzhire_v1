@@ -5,9 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
 use App\Models\JadwalWawancara;
+use App\Models\Konfigurasi;
+use App\Models\Kategori;
+use App\Models\KataKunci;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -130,7 +136,50 @@ class HRDController extends Controller
             ['name' => 'Soft Skills', 'weight' => '15%', 'chips' => ['Komunikasi', 'Teamwork', 'Problem Solving', 'Leadership']],
         ];
 
-        if (Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
+        $loadedFromDb = false;
+
+        if (Schema::hasTable('konfigurasi') && Schema::hasTable('kategori') && Schema::hasTable('kata_kunci')) {
+            $konfigurasi = Konfigurasi::whereNull('id_lowongan')
+                ->whereHas('kategori')
+                ->with(['kategori.kataKunci'])
+                ->first()
+                ?? Konfigurasi::whereHas('kategori')
+                    ->with(['kategori.kataKunci'])
+                    ->first();
+
+            if ($konfigurasi && $konfigurasi->kategori->isNotEmpty()) {
+                $thresholds = [
+                    ['label' => 'Skor Minimum Lanjut Screening', 'key' => 'min_screening', 'value' => $konfigurasi->Skor_min . '%'],
+                    ['label' => 'Skor Auto-Reject', 'key' => 'auto_reject', 'value' => $konfigurasi->Skor_gagal_otomatis . '%'],
+                    ['label' => 'Skor Minimum tanpa Screening', 'key' => 'auto_pass', 'value' => $konfigurasi->Skor_lolos_otomatis . '%'],
+                ];
+
+                $categories = $konfigurasi->kategori
+                    ->sortBy(fn ($kat) => (int) $kat->urutan)
+                    ->values()
+                    ->map(function ($kat) {
+                        $bobot = trim((string) $kat->bobot);
+                        if ($bobot !== '' && !str_ends_with($bobot, '%')) {
+                            $bobot .= '%';
+                        }
+
+                        return [
+                            'name' => $kat->nama_kategori,
+                            'weight' => $bobot,
+                            'chips' => $kat->kataKunci
+                                ->sortBy('id_kata_kunci')
+                                ->pluck('kata_kunci')
+                                ->values()
+                                ->all(),
+                        ];
+                    })
+                    ->all();
+
+                $loadedFromDb = true;
+            }
+        }
+
+        if (!$loadedFromDb && Storage::disk('local')->exists('konfigurasi_penilaian.json')) {
             $saved = json_decode(Storage::disk('local')->get('konfigurasi_penilaian.json'), true);
             if (is_array($saved)) {
                 $thresholds = $saved['thresholds'] ?? $thresholds;
@@ -215,6 +264,88 @@ class HRDController extends Controller
 
         if (round($totalBobot) !== 100.0) {
             return back()->withErrors(['categories' => 'Konfigurasi tidak valid!']);
+        }
+
+        $thresholdValues = [
+            'min_screening' => 60,
+            'auto_reject' => 40,
+            'auto_pass' => 85,
+        ];
+        foreach ($thresholds as $t) {
+            if (!empty($t['key'])) {
+                $thresholdValues[$t['key']] = (int) round((float) trim(str_replace('%', '', (string) ($t['value'] ?? '0'))));
+            }
+        }
+
+        if (Schema::hasTable('konfigurasi') && Schema::hasTable('kategori') && Schema::hasTable('kata_kunci')) {
+            $idLowonganNullable = false;
+            foreach (Schema::getColumns('konfigurasi') as $column) {
+                if (($column['name'] ?? null) === 'id_lowongan') {
+                    $idLowonganNullable = (bool) ($column['nullable'] ?? false);
+                    break;
+                }
+            }
+
+            $fallbackLowonganId = $idLowonganNullable ? null : Lowongan::query()->value('id_lowongan');
+
+            if ($idLowonganNullable || $fallbackLowonganId !== null) {
+                DB::transaction(function () use ($thresholdValues, $categories, $idLowonganNullable, $fallbackLowonganId) {
+                    $konfigurasi = $idLowonganNullable
+                        ? Konfigurasi::whereNull('id_lowongan')->first()
+                        : Konfigurasi::whereHas('kategori')->first();
+
+                    if ($konfigurasi) {
+                        $konfigurasi->update([
+                            'Skor_lolos_otomatis' => $thresholdValues['auto_pass'],
+                            'Skor_min' => $thresholdValues['min_screening'],
+                            'Skor_gagal_otomatis' => $thresholdValues['auto_reject'],
+                        ]);
+
+                        $kategoriIds = Kategori::where('id_konfigurasi', $konfigurasi->id_konfigurasi)
+                            ->pluck('id_kategori');
+                        if ($kategoriIds->isNotEmpty()) {
+                            KataKunci::whereIn('id_kategori', $kategoriIds)->delete();
+                            Kategori::whereIn('id_kategori', $kategoriIds)->delete();
+                        }
+                    } else {
+                        $konfigurasi = Konfigurasi::create([
+                            'id_konfigurasi' => (string) Str::uuid(),
+                            'id_lowongan' => $fallbackLowonganId,
+                            'Skor_lolos_otomatis' => $thresholdValues['auto_pass'],
+                            'Skor_min' => $thresholdValues['min_screening'],
+                            'Skor_gagal_otomatis' => $thresholdValues['auto_reject'],
+                        ]);
+                    }
+
+                    $now = now()->format('Y-m-d H:i:s');
+                    foreach (array_values($categories) as $index => $cat) {
+                        $bobot = trim((string) ($cat['weight'] ?? '0%'));
+                        if ($bobot !== '' && !str_ends_with($bobot, '%')) {
+                            $bobot .= '%';
+                        }
+
+                        $kategori = Kategori::create([
+                            'id_kategori' => (string) Str::uuid(),
+                            'id_konfigurasi' => $konfigurasi->id_konfigurasi,
+                            'urutan' => (string) ($index + 1),
+                            'nama_kategori' => trim((string) ($cat['name'] ?? 'Kategori ' . ($index + 1))),
+                            'bobot' => $bobot,
+                            'kode_kategori' => $now,
+                        ]);
+
+                        foreach ($cat['chips'] ?? [] as $chip) {
+                            $keyword = trim((string) $chip);
+                            if ($keyword === '') {
+                                continue;
+                            }
+                            KataKunci::create([
+                                'id_kategori' => $kategori->id_kategori,
+                                'kata_kunci' => mb_substr($keyword, 0, 100),
+                            ]);
+                        }
+                    }
+                });
+            }
         }
 
         Storage::disk('local')->put('konfigurasi_penilaian.json', json_encode([

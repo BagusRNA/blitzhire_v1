@@ -42,12 +42,17 @@ class LamaranDetailController extends Controller
 
     // ─── 1. Detail Pelamar ───────────────────────────────────────────────────
 
-    public function detail($id_lamaran)
+    public function detail(Request $request, $id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
 
+        $from = $request->query('from');
+        $referer = (string) $request->headers->get('referer', '');
+        $fromDashboard = $from === 'dashboard' || ($from === null && str_contains($referer, '/hrd/dashboard'));
+
         return Inertia::render('HRD/Kandidat/DetailPelamar', [
             'lamaran' => $lamaran,
+            'backUrl' => $fromDashboard ? '/hrd/dashboard' : '/hrd/manajemen-kandidat',
         ]);
     }
 
