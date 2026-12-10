@@ -129,6 +129,21 @@ class TambahanPerbaikanTest extends TestCase
             ->where('stats.fulltime', 1)
             ->where('stats.internship', 1)
         );
+
+        // Live stats endpoint reflects subsequent DB changes immediately
+        $l2->update(['status_lamaran' => 'Diterima']);
+        Penawaran::where('id_lamaran', $l2->id_lamaran)->update(['status_penawaran' => 'Diterima']);
+
+        $liveResp = $this->getJson('/landing-stats');
+        $liveResp->assertOk()
+            ->assertJson([
+                'jobs' => 2,
+                'hired' => 2,
+                'offer_acceptance_rate' => 100,
+                'fulltime' => 1,
+                'internship' => 1,
+            ]);
+        $this->assertStringContainsString('no-store', (string) $liveResp->headers->get('Cache-Control'));
     }
 
     public function test_pelamar_and_hrd_can_upload_and_delete_profile_photo(): void

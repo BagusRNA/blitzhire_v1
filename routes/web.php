@@ -9,30 +9,8 @@ use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
 
 // Public Landing Page & Job Board
-Route::get('/', function () {
-    $totalOffers = \App\Models\Penawaran::count();
-    $acceptedOffers = \App\Models\Penawaran::where('status_penawaran', 'Diterima')->count();
-    $offerAcceptanceRate = $totalOffers > 0 ? (int) round(($acceptedOffers / $totalOffers) * 100) : 0;
-
-    $stats = [
-        'jobs' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->count(),
-        'hired' => \App\Models\Lamaran::where('status_lamaran', 'Diterima')->count(),
-        'offer_acceptance_rate' => $offerAcceptanceRate,
-        'fulltime' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime'])->count(),
-        'internship' => \App\Models\Lowongan::where('status_lowongan', 'Aktif')->where(function ($q) {
-            $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
-                ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
-                ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
-                ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
-        })->count(),
-    ];
-    $recentJobs = \App\Models\Lowongan::where('status_lowongan', 'Aktif')->latest()->take(3)->get();
-    
-    return Inertia::render('Public/LandingPage', [
-        'stats' => $stats,
-        'recentJobs' => $recentJobs
-    ]);
-})->name('landing');
+Route::get('/', [JobController::class, 'landing'])->name('landing');
+Route::get('/landing-stats', [JobController::class, 'landingStats'])->name('landing.stats');
 Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{id_lowongan}', [JobController::class, 'show'])->name('jobs.show');
 

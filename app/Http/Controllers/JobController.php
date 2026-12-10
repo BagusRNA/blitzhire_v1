@@ -2,12 +2,57 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Lamaran;
 use App\Models\Lowongan;
+use App\Models\Penawaran;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class JobController extends Controller
 {
+    private function computeLandingStats(): array
+    {
+        $totalOffers = Penawaran::count();
+        $acceptedOffers = Penawaran::where('status_penawaran', 'Diterima')->count();
+        $offerAcceptanceRate = $totalOffers > 0 ? (int) round(($acceptedOffers / $totalOffers) * 100) : 0;
+
+        $activeJobsQuery = Lowongan::where('status_lowongan', 'Aktif');
+
+        return [
+            'jobs' => (clone $activeJobsQuery)->count(),
+            'hired' => Lamaran::where('status_lamaran', 'Diterima')->count(),
+            'offer_acceptance_rate' => $offerAcceptanceRate,
+            'fulltime' => (clone $activeJobsQuery)->where(function ($q) {
+                $q->whereIn('tipe_pekerjaan', ['Full-Time', 'FULL-TIME', 'Full Time', 'Fulltime'])
+                    ->orWhereRaw('LOWER(tipe_pekerjaan) LIKE ?', ['%full%']);
+            })->count(),
+            'internship' => (clone $activeJobsQuery)->where(function ($q) {
+                $q->whereIn('tipe_pekerjaan', ['Magang', 'PKL', 'Magang / PKL', 'Internship', 'Internship/PKL', 'Internship / PKL'])
+                    ->orWhere('tipe_pekerjaan', 'like', '%Intern%')
+                    ->orWhere('tipe_pekerjaan', 'like', '%Magang%')
+                    ->orWhere('tipe_pekerjaan', 'like', '%PKL%');
+            })->count(),
+        ];
+    }
+
+    public function landing()
+    {
+        $stats = $this->computeLandingStats();
+        $recentJobs = Lowongan::where('status_lowongan', 'Aktif')->latest()->take(3)->get();
+
+        return Inertia::render('Public/LandingPage', [
+            'stats' => $stats,
+            'recentJobs' => $recentJobs,
+        ])->toResponse(request())->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    public function landingStats()
+    {
+        return response()
+            ->json($this->computeLandingStats())
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));

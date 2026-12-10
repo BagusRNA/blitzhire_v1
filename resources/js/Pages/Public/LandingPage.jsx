@@ -1,10 +1,61 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import Header from '@/Components/Header';
 import Footer from '@/Components/Footer';
 
 export default function LandingPage({ stats = {}, recentJobs = [] }) {
     const { flash } = usePage().props;
+    const [liveStats, setLiveStats] = useState(stats);
+
+    useEffect(() => {
+        setLiveStats(stats);
+    }, [stats]);
+
+    useEffect(() => {
+        let active = true;
+
+        const refreshStats = async () => {
+            try {
+                const res = await fetch('/landing-stats', {
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' },
+                });
+                if (!res.ok) return;
+                const fresh = await res.json();
+                if (active && fresh && typeof fresh === 'object') {
+                    setLiveStats(fresh);
+                }
+            } catch {
+                // Ignore transient network errors during background refresh
+            }
+        };
+
+        refreshStats();
+
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                refreshStats();
+            }
+        };
+
+        window.addEventListener('focus', refreshStats);
+        window.addEventListener('pageshow', refreshStats);
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        const intervalId = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                refreshStats();
+            }
+        }, 5000);
+
+        return () => {
+            active = false;
+            window.removeEventListener('focus', refreshStats);
+            window.removeEventListener('pageshow', refreshStats);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.clearInterval(intervalId);
+        };
+    }, []);
 
     return (
         <div className="landing-wrapper">
@@ -69,7 +120,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            {Number(stats.jobs ?? 0).toLocaleString('id-ID')}
+                                            {Number(liveStats.jobs ?? 0).toLocaleString('id-ID')}
                                         </div>
                                         <div className="landing-stat-lbl">
                                             OPEN POSITIONS
@@ -81,7 +132,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            {Number(stats.hired ?? 0).toLocaleString('id-ID')}
+                                            {Number(liveStats.hired ?? 0).toLocaleString('id-ID')}
                                         </div>
                                         <div className="landing-stat-lbl">
                                             APPLICANTS PLACED
@@ -93,7 +144,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                     <div className="landing-stat-divider"></div>
                                     <div>
                                         <div className="landing-stat-val">
-                                            {stats.offer_acceptance_rate ?? 0}%
+                                            {liveStats.offer_acceptance_rate ?? 0}%
                                         </div>
                                         <div className="landing-stat-lbl">
                                             OFFER ACCEPTANCE RATE
@@ -212,7 +263,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                         Full-Time Roles
                                     </h3>
                                     <span className="landing-role-badge-solid">
-                                        {stats.fulltime ?? 0} TERSEDIA
+                                        {liveStats.fulltime ?? 0} TERSEDIA
                                     </span>
                                 </div>
                                 <p className="landing-role-info">
@@ -235,7 +286,7 @@ export default function LandingPage({ stats = {}, recentJobs = [] }) {
                                         Internship/PKL Roles
                                     </h3>
                                     <span className="landing-role-badge-outline">
-                                        {stats.internship ?? 0} TERSEDIA
+                                        {liveStats.internship ?? 0} TERSEDIA
                                     </span>
                                 </div>
                                 <p className="landing-role-info">
