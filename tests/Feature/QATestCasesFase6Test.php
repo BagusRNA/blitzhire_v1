@@ -400,6 +400,7 @@ class QATestCasesFase6Test extends TestCase
     public function test_hrd22_upload_surat_keputusan_dan_download_pelamar()
     {
         Storage::fake('local');
+        $this->lamaran->update(['status_lamaran' => 'Diterima']);
         $pdfSk = UploadedFile::fake()->create('surat_keputusan_resmi.pdf', 300, 'application/pdf');
 
         $response = $this->actingAs($this->hrd, 'hrd')
@@ -582,6 +583,9 @@ class QATestCasesFase6Test extends TestCase
                 'file_dokumen' => $skckFile,
                 'jenis_dokumen' => 'SKCK',
             ])->assertSessionHas('success');
+
+        // Pastikan status lamaran Diterima sebelum mengunggah SK
+        $this->lamaran->update(['status_lamaran' => 'Diterima']);
 
         // Upload non-PDF untuk SK harus ditolak
         $badSk = UploadedFile::fake()->create('sk.png', 100, 'image/png');

@@ -103,13 +103,16 @@ export default function JadwalWawancara({ lamaran }) {
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label-base">Link Wawancara (Meeting URL)</label>
+                        <label className="form-label-base">
+                            Link Wawancara (Meeting URL) <span className="text-red-600">*</span>
+                        </label>
                         <input
                             type="text"
                             placeholder="https://meet.google.com/... atau link Zoom"
                             className="form-input-base"
                             value={data.link_meeting}
                             onChange={e => setData('link_meeting', e.target.value)}
+                            required
                         />
                         {errors.link_meeting && <span className="form-error-base">{errors.link_meeting}</span>}
                     </div>

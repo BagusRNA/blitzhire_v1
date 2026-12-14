@@ -74,6 +74,7 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
     };
 
     const isFinalStatus = ['Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
+    const isAcceptedStatus = String(lamaran.status_lamaran || '').trim().toLowerCase() === 'diterima';
     const isScreeningStage = lamaran.status_lamaran === 'Screening';
     const isStatusKandidatStage = ['Pending', 'Dokumen', 'Dokumen Tambahan', 'Diterima', 'Ditolak'].includes(lamaran.status_lamaran);
 
@@ -268,12 +269,47 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
                             </span>
                         ) : (
                             <span className="text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded uppercase">
-                                Belum Diunggah
+                                {isAcceptedStatus ? 'Belum Diunggah' : 'Menunggu Status Diterima'}
                             </span>
                         )}
                     </div>
 
-                    {suratKeputusan && !showSkUploadForm ? (
+                    {!isAcceptedStatus ? (
+                        <div className="space-y-3">
+                            {suratKeputusan && (
+                                <div className="kandidat-doc-row bg-emerald-50/60 p-3 rounded border border-emerald-200">
+                                    <div className="kandidat-doc-meta">
+                                        <span className="hrd-doc-icon bg-emerald-700 text-white font-bold text-[10px] px-1.5 py-0.5 rounded">
+                                            PDF
+                                        </span>
+                                        <div>
+                                            <div className="kandidat-doc-filename font-bold text-xs text-emerald-950">
+                                                {suratKeputusan.file_dokumen || 'Surat_Keputusan_Penerimaan.pdf'}
+                                            </div>
+                                            <div className="text-[10px] text-emerald-800">
+                                                Surat Keputusan Resmi • Diunggah: {suratKeputusan.tanggal_upload ? new Date(suratKeputusan.tanggal_upload).toLocaleDateString('id-ID') : new Date().toLocaleDateString('id-ID')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="kandidat-doc-actions flex items-center gap-2">
+                                        <a
+                                            href={route('hrd.kandidat.dokumen.download', suratKeputusan.id_dokumen)}
+                                            download
+                                            className="btn-primary-sm text-xs flex items-center gap-1 cursor-pointer"
+                                        >
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                            </svg>
+                                            UNDUH SK
+                                        </a>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="p-3.5 bg-amber-50 border border-amber-300 rounded text-xs text-amber-900 leading-relaxed">
+                                Unggah Surat Keputusan (SK) hanya dapat dilakukan apabila status kandidat sudah dinyatakan <strong>Diterima</strong>. Klik tombol <strong>TERIMA</strong> terlebih dahulu sebelum mengunggah Surat Keputusan.
+                            </div>
+                        </div>
+                    ) : suratKeputusan && !showSkUploadForm ? (
                         <div className="kandidat-doc-row bg-emerald-50/60 p-3 rounded border border-emerald-200 mb-3">
                             <div className="kandidat-doc-meta">
                                 <span className="hrd-doc-icon bg-emerald-700 text-white font-bold text-[10px] px-1.5 py-0.5 rounded">

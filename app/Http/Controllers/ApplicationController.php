@@ -105,18 +105,22 @@ class ApplicationController extends Controller
             ])->with('error', 'Anda sudah melamar ke lowongan ini dan lamaran sedang diproses oleh HRD.');
         }
 
-        // Simpan atau perbarui link social media pelamar (Pelamar 12)
+        // Simpan dan sinkronkan link social media pelamar (Pelamar 12)
+        // Hapus link lama yang tidak lagi disertakan pada pengajuan terbaru
         if ($pelamarId && !empty($socialEntries) && Schema::hasTable('sosial_media')) {
+            $uniqueEntries = [];
             foreach ($socialEntries as $entry) {
-                SosialMedia::updateOrCreate(
-                    [
-                        'id_pelamar' => $pelamarId,
-                        'platform' => $entry['platform'],
-                    ],
-                    [
-                        'link_sosmed' => $entry['link_sosmed'],
-                    ]
-                );
+                $key = strtolower($entry['platform']) . '|' . $entry['link_sosmed'];
+                $uniqueEntries[$key] = $entry;
+            }
+
+            SosialMedia::where('id_pelamar', $pelamarId)->delete();
+            foreach ($uniqueEntries as $entry) {
+                SosialMedia::create([
+                    'id_pelamar' => $pelamarId,
+                    'platform' => $entry['platform'],
+                    'link_sosmed' => $entry['link_sosmed'],
+                ]);
             }
         }
 

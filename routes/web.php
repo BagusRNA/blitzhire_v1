@@ -91,6 +91,7 @@ Route::middleware(['auth:pelamar'])->prefix('pelamar')->name('pelamar.')->group(
     Route::post('/applications/{id_lamaran}/documents', [PelamarController::class, 'uploadDocument'])->name('documents.store');
     Route::delete('/applications/{id_lamaran}/documents/{id_dokumen}', [PelamarController::class, 'deleteDocument'])->name('documents.destroy');
     Route::get('/applications/{id_lamaran}/surat-keputusan', [PelamarController::class, 'downloadSuratKeputusan'])->name('applications.download_sk');
+    Route::get('/applications/{id_lamaran}/surat-keputusan/view', [PelamarController::class, 'viewSuratKeputusan'])->name('applications.view_sk');
 });
 
 require __DIR__.'/auth.php';

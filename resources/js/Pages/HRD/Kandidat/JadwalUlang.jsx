@@ -127,13 +127,16 @@ export default function JadwalUlang({ lamaran, jadwalTerakhir, pengajuanPelamar,
                     </div>
 
                     <div className="form-group">
-                        <label className="form-label-base">Link Wawancara</label>
+                        <label className="form-label-base">
+                            Link Wawancara <span className="text-red-600">*</span>
+                        </label>
                         <input
                             type="text"
                             placeholder="https://meet.google.com/..."
                             className="form-input-base"
                             value={data.link_meeting}
                             onChange={e => setData('link_meeting', e.target.value)}
+                            required
                         />
                         {errors.link_meeting && <span className="form-error-base">{errors.link_meeting}</span>}
                     </div>

@@ -50,11 +50,12 @@ class HRDCandidateController extends Controller
             'lokasi'            => 'nullable|string|max:150',
             'interviewer'       => 'required|string|max:100',
             'format_wawancara'  => 'required|in:Online',
-            'link_meeting'      => 'nullable|max:225',
+            'link_meeting'      => 'required|string|max:225',
             'catatan'           => 'nullable|string',
         ], [
             'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
             'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'link_meeting.required'      => 'Link wawancara wajib diisi.',
             'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
@@ -62,10 +63,10 @@ class HRDCandidateController extends Controller
             'id_lamaran'        => $id_lamaran,
             'tanggal_wawancara' => $request->tanggal_wawancara,
             'lokasi'            => $request->lokasi ?? '-',
-            'interviewer'       => $request->interviewer,
+            'interviewer'       => trim((string) $request->interviewer),
             'status_wawancara'  => 'Terjadwal',
             'format_wawancara'  => $request->format_wawancara,
-            'link_meeting'      => $request->link_meeting,
+            'link_meeting'      => trim((string) $request->link_meeting),
             'catatan'           => $request->catatan,
         ]);
 

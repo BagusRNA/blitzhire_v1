@@ -75,14 +75,20 @@ class HRDController extends Controller
 
     public function manajemenKandidat()
     {
-        $lamaran = Lamaran::with(['pelamar', 'lowongan', 'dokumen', 'wawancara', 'penawaran'])
+        $lamaran = Lamaran::with([
+            'pelamar',
+            'lowongan',
+            'dokumen',
+            'wawancara' => fn ($q) => $q->orderBy('id_wawancara'),
+            'penawaran' => fn ($q) => $q->orderBy('id_penawaran'),
+        ])
             ->orderBy('tanggal_lamaran', 'desc')
             ->orderBy('id_lamaran', 'desc')
             ->get();
 
         // Cari lamaran yang pelamarnya telah mengonfirmasi/menerima jadwal wawancara aktif (HRD 9)
         $confirmedInterviews = $lamaran->filter(function ($item) {
-            if (!in_array($item->status_lamaran, ['Wawancara', 'Interview'])) {
+            if (!$item->pelamar || !in_array($item->status_lamaran, ['Wawancara', 'Interview'])) {
                 return false;
             }
             $latest = $item->wawancara
@@ -96,8 +102,15 @@ class HRDController extends Controller
                     str_contains($latest->catatan ?? '', '[Pelamar]: Telah mengonfirmasi')
                 );
         })->sortByDesc(function ($item) {
-            $latest = $item->wawancara->sortByDesc('id_wawancara')->first();
-            return $latest?->updated_at?->timestamp ?? $latest?->id_wawancara ?? 0;
+            $latest = $item->wawancara
+                ->where('status_wawancara', '!=', 'Dibatalkan')
+                ->sortByDesc('id_wawancara')
+                ->first();
+            $ts = $latest?->updated_at?->getTimestampMs()
+                ?? $latest?->created_at?->getTimestampMs()
+                ?? $item->updated_at?->getTimestampMs()
+                ?? 0;
+            return sprintf('%015d_%010d', $ts, (int) ($latest?->id_wawancara ?? 0));
         })->values();
 
         return Inertia::render('HRD/ManajemenKandidat', [

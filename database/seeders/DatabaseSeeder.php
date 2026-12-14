@@ -237,7 +237,7 @@ class DatabaseSeeder extends Seeder
                 'nominal_gaji' => 22000000,
                 'posisi_kerja' => 'Product Manager',
                 'lokasi_kerja' => 'Jakarta Selatan',
-                'status_penawaran' => 'Diterima',
+                'status_penawaran' => 'Menunggu',
                 'tanggal_penawaran' => Carbon::now()->subDays(4)->toDateString(),
             ],
             [

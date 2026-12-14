@@ -8,7 +8,6 @@ class JadwalWawancara extends Model
 {
     protected $table = 'jadwal_wawancara';
     protected $primaryKey = 'id_wawancara';
-    public $timestamps = false;
 
     protected $fillable = [
         'id_lamaran', 'tanggal_wawancara', 'lokasi', 'interviewer', 

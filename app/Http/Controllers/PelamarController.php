@@ -38,10 +38,11 @@ class PelamarController extends Controller
      */
     public function acceptOffer(Request $request, $id_penawaran)
     {
-        $penawaran = Penawaran::findOrFail($id_penawaran);
+        $penawaran = Penawaran::with('lamaran')->findOrFail($id_penawaran);
         
         // Pelamar 10: Update status penawaran saja, tidak mengubah status pelamar otomatis ke Diterima
         $penawaran->update(['status_penawaran' => 'Diterima']);
+        $penawaran->lamaran?->touch();
 
         return back()->with('success', 'Penawaran diterima! Menunggu keputusan akhir dan penerbitan Surat Keputusan oleh HRD.');
     }
@@ -51,10 +52,11 @@ class PelamarController extends Controller
      */
     public function rejectOffer(Request $request, $id_penawaran)
     {
-        $penawaran = Penawaran::findOrFail($id_penawaran);
+        $penawaran = Penawaran::with('lamaran')->findOrFail($id_penawaran);
         
         // Update Offer Status (Pelamar menolak tawaran / mengajukan negosiasi)
         $penawaran->update(['status_penawaran' => 'Ditolak']);
+        $penawaran->lamaran?->touch();
 
         // IR24: Status lamaran tidak otomatis di-reject/ditolak oleh sistem,
         // melainkan tetap dipertimbangkan oleh HRD di tahap Penawaran.
@@ -67,7 +69,7 @@ class PelamarController extends Controller
      */
     public function acceptInterview(Request $request, $id_wawancara)
     {
-        $wawancara = JadwalWawancara::whereHas('lamaran', function($q) {
+        $wawancara = JadwalWawancara::with('lamaran')->whereHas('lamaran', function($q) {
             $q->where('id_pelamar', auth('pelamar')->id());
         })->findOrFail($id_wawancara);
 
@@ -75,6 +77,7 @@ class PelamarController extends Controller
         $wawancara->update([
             'catatan' => $catatanExisting . '[Pelamar]: Telah mengonfirmasi kehadiran wawancara.'
         ]);
+        $wawancara->lamaran?->touch();
 
         return back()->with('success', 'Jadwal wawancara berhasil dikonfirmasi.');
     }
@@ -131,6 +134,7 @@ class PelamarController extends Controller
             'status_wawancara' => 'Ditunda',
             'catatan'          => $newCatatan
         ]);
+        $wawancara->lamaran?->touch();
 
         return back()->with('success', 'Pengajuan berhasil diajukan!');
     }
@@ -202,23 +206,23 @@ class PelamarController extends Controller
     }
 
     /**
-     * Download or view official Surat Keputusan (SK) Penerimaan
+     * Resolve official Surat Keputusan (SK) application and file path if present.
      */
-    public function downloadSuratKeputusan($id_lamaran)
+    private function resolveSuratKeputusan($id_lamaran): array
     {
         $pelamarId = auth('pelamar')->id();
         $lamaran = Lamaran::with(['pelamar', 'lowongan', 'penawaran', 'dokumen'])
             ->where('id_pelamar', $pelamarId)
             ->findOrFail($id_lamaran);
 
-        // Check if an uploaded SK file exists in DokumenPelamar
-        $skDoc = $lamaran->dokumen->first(function($doc) {
+        $skDoc = $lamaran->dokumen->first(function ($doc) {
             $jenis = strtolower(trim($doc->jenis_dokumen ?? ''));
             return $jenis === 'sk'
                 || str_contains($jenis, 'surat keputusan')
                 || (bool) preg_match('/\bsk\b/i', $jenis);
         });
 
+        $resolvedPath = null;
         if ($skDoc) {
             $candidates = [
                 Storage::disk('local')->path($skDoc->path_file),
@@ -230,14 +234,47 @@ class PelamarController extends Controller
 
             foreach ($candidates as $filePath) {
                 if (file_exists($filePath) && is_file($filePath)) {
-                    return response()->download($filePath, $skDoc->file_dokumen ?: 'Surat_Keputusan_Penerimaan.pdf', [
-                        'Content-Type' => 'application/pdf',
-                    ]);
+                    $resolvedPath = $filePath;
+                    break;
                 }
             }
         }
 
-        // Return printable official document view
+        return [$lamaran, $skDoc, $resolvedPath];
+    }
+
+    /**
+     * Download official Surat Keputusan (SK) Penerimaan as attachment
+     */
+    public function downloadSuratKeputusan($id_lamaran)
+    {
+        [$lamaran, $skDoc, $filePath] = $this->resolveSuratKeputusan($id_lamaran);
+
+        if ($skDoc && $filePath) {
+            return response()->download($filePath, $skDoc->file_dokumen ?: 'Surat_Keputusan_Penerimaan.pdf', [
+                'Content-Type' => 'application/pdf',
+            ]);
+        }
+
+        return view('documents.surat_keputusan', compact('lamaran'));
+    }
+
+    /**
+     * View / print official Surat Keputusan (SK) Penerimaan inline in browser
+     */
+    public function viewSuratKeputusan($id_lamaran)
+    {
+        [$lamaran, $skDoc, $filePath] = $this->resolveSuratKeputusan($id_lamaran);
+
+        if ($skDoc && $filePath) {
+            $fileName = $skDoc->file_dokumen ?: 'Surat_Keputusan_Penerimaan.pdf';
+
+            return response()->file($filePath, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+            ]);
+        }
+
         return view('documents.surat_keputusan', compact('lamaran'));
     }
 

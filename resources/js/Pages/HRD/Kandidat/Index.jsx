@@ -126,7 +126,7 @@ export default function KandidatIndex({ kandidat, id_lowongan }) {
             >
                 <form onSubmit={submitInterview} className="flex flex-col gap-4">
                     <div className="flex flex-col gap-1">
-                        <label className="form-label-base">Date &amp; Time</label>
+                        <label className="form-label-base">Date &amp; Time <span className="text-red-600">*</span></label>
                         <input
                             type="datetime-local"
                             className="form-input-base"
@@ -152,7 +152,7 @@ export default function KandidatIndex({ kandidat, id_lowongan }) {
                             </select>
                         </div>
                         <div className="flex flex-col gap-1">
-                            <label className="form-label-base">Interviewer</label>
+                            <label className="form-label-base">Interviewer <span className="text-red-600">*</span></label>
                             <input
                                 type="text"
                                 className="form-input-base"
@@ -164,7 +164,7 @@ export default function KandidatIndex({ kandidat, id_lowongan }) {
                     </div>
 
                     <div className="flex flex-col gap-1">
-                        <label className="form-label-base">Location / Meeting Link</label>
+                        <label className="form-label-base">Location / Meeting Link <span className="text-red-600">*</span></label>
                         <input
                             type="text"
                             className="form-input-base"

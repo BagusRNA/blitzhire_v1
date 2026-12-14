@@ -183,71 +183,106 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         ? STATUS_COLUMNS
         : STATUS_COLUMNS.filter((col) => col.key === tahapFilter);
 
-    const getTimestamp = (val, fallbackId = 0) => {
-        if (val) {
-            const ms = Date.parse(val);
-            if (!Number.isNaN(ms)) return ms;
-        }
-        return Number(fallbackId) || 0;
+    const getLatestRecord = (records, idKey, excludeCancelled = false) => {
+        if (!Array.isArray(records) || records.length === 0) return null;
+        const pool = excludeCancelled
+            ? records.filter((r) => r?.status_wawancara !== "Dibatalkan")
+            : records;
+        const list = pool.length > 0 ? pool : records;
+        return [...list]
+            .sort((a, b) => (Number(a?.[idKey]) || 0) - (Number(b?.[idKey]) || 0))
+            .pop();
+    };
+
+    const parseTimestampMs = (val) => {
+        if (!val) return 0;
+        const ms = Date.parse(val);
+        return Number.isNaN(ms) ? 0 : ms;
+    };
+
+    const getOfferEventTs = (item, offer) =>
+        parseTimestampMs(offer?.updated_at || offer?.created_at || item?.updated_at || offer?.tanggal_penawaran);
+
+    const getInterviewEventTs = (item, interview) =>
+        parseTimestampMs(interview?.updated_at || interview?.created_at || item?.updated_at);
+
+    const compareEventsDesc = (tsA, idA, tsB, idB) => {
+        if (tsB !== tsA) return tsB - tsA;
+        return (Number(idB) || 0) - (Number(idA) || 0);
     };
 
     const offerAccepted = lamaran
         .filter((item) => {
-            if (!isOfferStatus(item.status_lamaran)) return false;
-            const latestOffer = item.penawaran?.[item.penawaran.length - 1];
+            if (!item.pelamar || !isOfferStatus(item.status_lamaran)) return false;
+            const latestOffer = getLatestRecord(item.penawaran, "id_penawaran");
             return latestOffer?.status_penawaran === "Diterima";
         })
         .sort((a, b) => {
-            const oA = a.penawaran?.[a.penawaran.length - 1];
-            const oB = b.penawaran?.[b.penawaran.length - 1];
-            return getTimestamp(oB?.updated_at || oB?.tanggal_penawaran, oB?.id_penawaran)
-                - getTimestamp(oA?.updated_at || oA?.tanggal_penawaran, oA?.id_penawaran);
+            const oA = getLatestRecord(a.penawaran, "id_penawaran");
+            const oB = getLatestRecord(b.penawaran, "id_penawaran");
+            return compareEventsDesc(
+                getOfferEventTs(a, oA),
+                oA?.id_penawaran,
+                getOfferEventTs(b, oB),
+                oB?.id_penawaran
+            );
         });
 
     const offerNegotiated = lamaran
         .filter((item) => {
-            if (!isOfferStatus(item.status_lamaran)) return false;
-            const latestOffer = item.penawaran?.[item.penawaran.length - 1];
+            if (!item.pelamar || !isOfferStatus(item.status_lamaran)) return false;
+            const latestOffer = getLatestRecord(item.penawaran, "id_penawaran");
             return latestOffer?.status_penawaran === "Ditolak";
         })
         .sort((a, b) => {
-            const oA = a.penawaran?.[a.penawaran.length - 1];
-            const oB = b.penawaran?.[b.penawaran.length - 1];
-            return getTimestamp(oB?.updated_at || oB?.tanggal_penawaran, oB?.id_penawaran)
-                - getTimestamp(oA?.updated_at || oA?.tanggal_penawaran, oA?.id_penawaran);
+            const oA = getLatestRecord(a.penawaran, "id_penawaran");
+            const oB = getLatestRecord(b.penawaran, "id_penawaran");
+            return compareEventsDesc(
+                getOfferEventTs(a, oA),
+                oA?.id_penawaran,
+                getOfferEventTs(b, oB),
+                oB?.id_penawaran
+            );
         });
 
     const rescheduleRequests = lamaran
         .filter((item) => {
-            if (!["Wawancara", "Interview"].includes(item.status_lamaran)) return false;
-            const latest = item.wawancara?.[item.wawancara.length - 1];
+            if (!item.pelamar || !["Wawancara", "Interview"].includes(item.status_lamaran)) return false;
+            const latest = getLatestRecord(item.wawancara, "id_wawancara", true);
             return latest?.status_wawancara === "Ditunda";
         })
         .sort((a, b) => {
-            const wA = a.wawancara?.[a.wawancara.length - 1];
-            const wB = b.wawancara?.[b.wawancara.length - 1];
-            return getTimestamp(wB?.updated_at, wB?.id_wawancara)
-                - getTimestamp(wA?.updated_at, wA?.id_wawancara);
+            const wA = getLatestRecord(a.wawancara, "id_wawancara", true);
+            const wB = getLatestRecord(b.wawancara, "id_wawancara", true);
+            return compareEventsDesc(
+                getInterviewEventTs(a, wA),
+                wA?.id_wawancara,
+                getInterviewEventTs(b, wB),
+                wB?.id_wawancara
+            );
         });
 
-    const sortedConfirmedInterviews = [...(confirmedInterviews || [])].sort((a, b) => {
-        const wA = a.wawancara?.[a.wawancara.length - 1];
-        const wB = b.wawancara?.[b.wawancara.length - 1];
-        return getTimestamp(wB?.updated_at, wB?.id_wawancara)
-            - getTimestamp(wA?.updated_at, wA?.id_wawancara);
-    });
+    const sortedConfirmedInterviews = [...(confirmedInterviews || [])]
+        .filter((item) => Boolean(item?.pelamar))
+        .sort((a, b) => {
+            const wA = getLatestRecord(a.wawancara, "id_wawancara", true);
+            const wB = getLatestRecord(b.wawancara, "id_wawancara", true);
+            return compareEventsDesc(
+                getInterviewEventTs(a, wA),
+                wA?.id_wawancara,
+                getInterviewEventTs(b, wB),
+                wB?.id_wawancara
+            );
+        });
 
     const notificationGroups = [
         {
             key: "offerAccepted",
             items: offerAccepted,
             latestTs: offerAccepted[0]
-                ? getTimestamp(
-                      offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.updated_at
-                          || offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.tanggal_penawaran,
-                      offerAccepted[0].penawaran?.[offerAccepted[0].penawaran.length - 1]?.id_penawaran
-                  )
+                ? getOfferEventTs(offerAccepted[0], getLatestRecord(offerAccepted[0].penawaran, "id_penawaran"))
                 : 0,
+            latestId: Number(getLatestRecord(offerAccepted[0]?.penawaran, "id_penawaran")?.id_penawaran) || 0,
             boxClass: "bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs",
             titleClass: "text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
             title: `🔔 Penawaran Kerja Diterima Pelamar (${offerAccepted.length})`,
@@ -265,12 +300,9 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
             key: "offerNegotiated",
             items: offerNegotiated,
             latestTs: offerNegotiated[0]
-                ? getTimestamp(
-                      offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.updated_at
-                          || offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.tanggal_penawaran,
-                      offerNegotiated[0].penawaran?.[offerNegotiated[0].penawaran.length - 1]?.id_penawaran
-                  )
+                ? getOfferEventTs(offerNegotiated[0], getLatestRecord(offerNegotiated[0].penawaran, "id_penawaran"))
                 : 0,
+            latestId: Number(getLatestRecord(offerNegotiated[0]?.penawaran, "id_penawaran")?.id_penawaran) || 0,
             boxClass: "bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs",
             titleClass: "text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
             title: `💬 Negosiasi / Penolakan Penawaran (${offerNegotiated.length})`,
@@ -288,11 +320,9 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
             key: "rescheduleRequests",
             items: rescheduleRequests,
             latestTs: rescheduleRequests[0]
-                ? getTimestamp(
-                      rescheduleRequests[0].wawancara?.[rescheduleRequests[0].wawancara.length - 1]?.updated_at,
-                      rescheduleRequests[0].wawancara?.[rescheduleRequests[0].wawancara.length - 1]?.id_wawancara
-                  )
+                ? getInterviewEventTs(rescheduleRequests[0], getLatestRecord(rescheduleRequests[0].wawancara, "id_wawancara", true))
                 : 0,
+            latestId: Number(getLatestRecord(rescheduleRequests[0]?.wawancara, "id_wawancara", true)?.id_wawancara) || 0,
             boxClass: "bg-amber-50 border-l-4 border-amber-500 p-3 mb-4 rounded-r shadow-xs",
             titleClass: "text-amber-900 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
             title: `📅 Pengajuan Jadwal Ulang Wawancara (${rescheduleRequests.length})`,
@@ -310,11 +340,9 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
             key: "confirmedInterviews",
             items: sortedConfirmedInterviews,
             latestTs: sortedConfirmedInterviews[0]
-                ? getTimestamp(
-                      sortedConfirmedInterviews[0].wawancara?.[sortedConfirmedInterviews[0].wawancara.length - 1]?.updated_at,
-                      sortedConfirmedInterviews[0].wawancara?.[sortedConfirmedInterviews[0].wawancara.length - 1]?.id_wawancara
-                  )
+                ? getInterviewEventTs(sortedConfirmedInterviews[0], getLatestRecord(sortedConfirmedInterviews[0].wawancara, "id_wawancara", true))
                 : 0,
+            latestId: Number(getLatestRecord(sortedConfirmedInterviews[0]?.wawancara, "id_wawancara", true)?.id_wawancara) || 0,
             boxClass: "bg-emerald-50 border-l-4 border-emerald-500 p-3 mb-4 rounded-r shadow-xs",
             titleClass: "text-emerald-800 font-bold text-xs uppercase tracking-wide flex items-center gap-1.5",
             title: `🔔 Pelamar Menerima Jadwal Wawancara (${sortedConfirmedInterviews.length})`,
@@ -330,7 +358,7 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         },
     ]
         .filter((g) => g.items.length > 0)
-        .sort((a, b) => b.latestTs - a.latestTs);
+        .sort((a, b) => compareEventsDesc(a.latestTs, a.latestId, b.latestTs, b.latestId));
 
     return (
         <HRDLayout title="Manajemen Kandidat">
@@ -649,7 +677,7 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                     {/* Meeting Link (Wawancara Online Only - HRD 24) */}
                     <div>
                         <label className="form-label-base">
-                            Meeting Link
+                            Meeting Link <span className="text-red-600">*</span>
                         </label>
                         <input
                             id="schedule-link"
@@ -660,6 +688,7 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                             onChange={(e) =>
                                 setData("link_meeting", e.target.value)
                             }
+                            required
                         />
                         {errors.link_meeting && (
                             <span className="form-error-base">

@@ -334,7 +334,7 @@ export default function JobShow({ job, hasActiveApplication = false, application
                                             className="form-input-base flex-1"
                                             value={sm.link_sosmed}
                                             onChange={(e) => handleChangeSocialMedia(idx, 'link_sosmed', e.target.value)}
-                                            required={idx === 0 || (data.sosial_media || []).length === 1}
+                                            required={(data.sosial_media || []).every((item) => !String(item.link_sosmed || '').trim()) && idx === 0}
                                         />
                                         {(data.sosial_media || []).length > 1 && (
                                             <button

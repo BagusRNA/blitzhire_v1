@@ -1402,8 +1402,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                     <div className="pelamar-sk-actions">
                                                         <a
                                                             href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
+                                                            download={uploadedSK.file_dokumen || true}
                                                             className="btn-sk-download"
                                                         >
                                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -1414,7 +1413,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                             UNDUH SURAT KEPUTUSAN (PDF)
                                                         </a>
                                                         <a
-                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
+                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan/view`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             className="btn-sk-print"

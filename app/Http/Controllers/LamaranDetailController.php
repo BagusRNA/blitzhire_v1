@@ -72,13 +72,14 @@ class LamaranDetailController extends Controller
     {
         $request->validate([
             'tanggal_wawancara' => ['required', 'date', 'regex:/\d{2}:\d{2}/'],
-            'link_meeting'      => 'nullable|string|max:225',
+            'link_meeting'      => 'required|string|max:225',
             'lokasi'            => 'nullable|string|max:150',
             'format_wawancara'  => 'required|in:Online',
             'interviewer'       => 'required|string|max:100',
         ], [
             'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
             'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'link_meeting.required'      => 'Link wawancara wajib diisi.',
             'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
@@ -91,7 +92,7 @@ class LamaranDetailController extends Controller
             'interviewer'       => trim((string) $request->interviewer),
             'status_wawancara'  => 'Terjadwal',
             'format_wawancara'  => $request->format_wawancara,
-            'link_meeting'      => $request->link_meeting,
+            'link_meeting'      => trim((string) $request->link_meeting),
         ]);
 
         $lamaran->update(['status_lamaran' => 'Wawancara']);
@@ -164,13 +165,14 @@ class LamaranDetailController extends Controller
     {
         $request->validate([
             'tanggal_wawancara' => ['required', 'date', 'regex:/\d{2}:\d{2}/'],
-            'link_meeting'      => 'nullable|string|max:225',
+            'link_meeting'      => 'required|string|max:225',
             'format_wawancara'  => 'nullable|in:Online',
             'interviewer'       => 'required|string|max:100',
             'alasan_hrd'        => 'nullable|string|max:500',
         ], [
             'tanggal_wawancara.required' => 'Tanggal dan waktu wawancara wajib diisi.',
             'tanggal_wawancara.regex'    => 'Waktu wawancara wajib diisi lengkap (tanggal & jam).',
+            'link_meeting.required'      => 'Link wawancara wajib diisi.',
             'interviewer.required'       => 'Nama pewawancara wajib diisi.',
         ]);
 
@@ -192,7 +194,7 @@ class LamaranDetailController extends Controller
             'interviewer'       => trim((string) $request->interviewer),
             'status_wawancara'  => 'Terjadwal',
             'format_wawancara'  => $request->format_wawancara ?? 'Online',
-            'link_meeting'      => $request->link_meeting,
+            'link_meeting'      => trim((string) $request->link_meeting),
             'catatan'           => $catatan,
         ]);
 
@@ -420,6 +422,12 @@ class LamaranDetailController extends Controller
         ]);
 
         $lamaran = $this->getLamaran($id_lamaran);
+
+        if (strtolower(trim((string) $lamaran->status_lamaran)) !== 'diterima') {
+            return redirect()->back()
+                ->withErrors(['file_sk' => 'Surat Keputusan hanya dapat diunggah apabila status kandidat sudah Diterima.'])
+                ->with('error', 'Surat Keputusan hanya dapat diunggah apabila status kandidat sudah Diterima.');
+        }
         $file = $request->file('file_sk');
         $fileName = 'SK_' . $lamaran->id_lamaran . '_' . time() . '.pdf';
         $path = $file->storeAs('pelamar/dokumen', $fileName, 'local');

@@ -8,7 +8,6 @@ class Penawaran extends Model
 {
     protected $table = 'penawaran';
     protected $primaryKey = 'id_penawaran';
-    public $timestamps = false;
 
     protected $fillable = [
         'id_lamaran', 'nominal_gaji', 'posisi_kerja', 'lokasi_kerja', 

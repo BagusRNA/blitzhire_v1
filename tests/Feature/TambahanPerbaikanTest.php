@@ -475,4 +475,240 @@ class TambahanPerbaikanTest extends TestCase
                 ->where('laporan.0.id_lamaran', $lamaranNov->id_lamaran)
             );
     }
+
+    public function test_item5_interview_link_is_required_across_all_schedule_endpoints(): void
+    {
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-05',
+            'status_lamaran' => 'Screening',
+            'skor_kecocokan' => 80,
+        ]);
+
+        // 1. jadwalkan without link_meeting -> validation error
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/jadwalkan", [
+                'tanggal_wawancara' => '2026-12-10T10:00',
+                'format_wawancara' => 'Online',
+                'interviewer' => 'Budi Santoso',
+                'link_meeting' => '',
+            ])
+            ->assertSessionHasErrors(['link_meeting']);
+
+        // 2. schedule (modal) without link_meeting -> validation error
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/schedule", [
+                'tanggal_wawancara' => '2026-12-10T10:00',
+                'format_wawancara' => 'Online',
+                'interviewer' => 'Budi Santoso',
+                'link_meeting' => '',
+            ])
+            ->assertSessionHasErrors(['link_meeting']);
+
+        // 3. reschedule without link_meeting -> validation error
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/reschedule", [
+                'tanggal_wawancara' => '2026-12-12T14:00',
+                'format_wawancara' => 'Online',
+                'interviewer' => 'Siti Aminah',
+                'link_meeting' => '',
+            ])
+            ->assertSessionHasErrors(['link_meeting']);
+    }
+
+    public function test_item9_notifications_include_real_timestamps_and_newest_first(): void
+    {
+        $pelamar2 = Pelamar::create([
+            'nama_lengkap' => 'Pelamar Dua',
+            'email' => 'pelamar2@gmail.com',
+            'kata_sandi' => Hash::make('password123'),
+            'nomor_hp' => '081234567895',
+            'alamat' => 'Jakarta',
+            'pendidikan_terakhir' => 'S1',
+        ]);
+
+        $lamaran1 = Lamaran::create([
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-01',
+            'status_lamaran' => 'Wawancara',
+            'skor_kecocokan' => 85,
+        ]);
+
+        $jadwal1 = JadwalWawancara::create([
+            'id_lamaran' => $lamaran1->id_lamaran,
+            'tanggal_wawancara' => '2026-12-15 10:00:00',
+            'lokasi' => 'Zoom',
+            'interviewer' => 'HR A',
+            'status_wawancara' => 'Terjadwal',
+            'format_wawancara' => 'Online',
+            'link_meeting' => 'https://zoom.us/j/111',
+        ]);
+
+        $lamaran2 = Lamaran::create([
+            'id_pelamar' => $pelamar2->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-02',
+            'status_lamaran' => 'Wawancara',
+            'skor_kecocokan' => 90,
+        ]);
+
+        $jadwal2 = JadwalWawancara::create([
+            'id_lamaran' => $lamaran2->id_lamaran,
+            'tanggal_wawancara' => '2026-12-16 10:00:00',
+            'lokasi' => 'Zoom',
+            'interviewer' => 'HR B',
+            'status_wawancara' => 'Terjadwal',
+            'format_wawancara' => 'Online',
+            'link_meeting' => 'https://zoom.us/j/222',
+        ]);
+
+        // Pelamar 2 confirms earlier, Pelamar 1 confirms later
+        $this->actingAs($pelamar2, 'pelamar')
+            ->post("/pelamar/interviews/{$jadwal2->id_wawancara}/accept")
+            ->assertRedirect();
+        $jadwal2->forceFill(['updated_at' => now()->subMinutes(10)])->saveQuietly();
+
+        $this->actingAs($this->pelamar, 'pelamar')
+            ->post("/pelamar/interviews/{$jadwal1->id_wawancara}/accept")
+            ->assertRedirect();
+        $jadwal1->forceFill(['updated_at' => now()])->saveQuietly();
+
+        $this->actingAs($this->hrd, 'hrd')
+            ->get('/hrd/manajemen-kandidat')
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('HRD/ManajemenKandidat')
+                ->has('confirmedInterviews', 2)
+                ->where('confirmedInterviews.0.id_lamaran', $lamaran1->id_lamaran)
+                ->where('confirmedInterviews.1.id_lamaran', $lamaran2->id_lamaran)
+            );
+    }
+
+    public function test_item12_removed_social_media_links_are_not_kept_on_reapply(): void
+    {
+        Storage::fake('local');
+
+        $lowongan2 = Lowongan::create([
+            'id_hrd' => $this->hrd->id_hrd,
+            'posisi' => 'Backend Engineer',
+            'departemen' => 'Engineering',
+            'lokasi' => 'Bandung',
+            'tipe_pekerjaan' => 'Full-Time',
+            'status_lowongan' => 'Aktif',
+            'gaji_min' => 8000000,
+            'gaji_max' => 14000000,
+            'tanggal_buka' => '2026-12-01',
+            'tanggal_tutup' => '2026-12-31',
+            'deskripsi' => 'Backend Laravel.',
+            'kualifikasi' => 'Laravel.',
+        ]);
+
+        $pdf1 = UploadedFile::fake()->create('cv1.pdf', 100, 'application/pdf');
+        $this->actingAs($this->pelamar, 'pelamar')
+            ->post("/pelamar/jobs/{$this->lowongan->id_lowongan}/apply", [
+                'file_dokumen' => $pdf1,
+                'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [
+                    ['platform' => 'LinkedIn', 'link_sosmed' => 'https://link'],
+                    ['platform' => 'GitHub', 'link_sosmed' => 'https://link'],
+                ],
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $this->assertDatabaseCount('sosial_media', 2);
+
+        // Second application: user deleted LinkedIn & GitHub and only entered Instagram
+        $pdf2 = UploadedFile::fake()->create('cv2.pdf', 100, 'application/pdf');
+        $this->actingAs($this->pelamar, 'pelamar')
+            ->post("/pelamar/jobs/{$lowongan2->id_lowongan}/apply", [
+                'file_dokumen' => $pdf2,
+                'jenis_dokumen' => 'CV / Resume',
+                'sosial_media' => [
+                    ['platform' => 'Instagram', 'link_sosmed' => 'https://www.instagram.com/katsu_agi'],
+                ],
+            ])->assertRedirect('/pelamar/dashboard');
+
+        $this->assertDatabaseCount('sosial_media', 1);
+        $this->assertDatabaseMissing('sosial_media', ['platform' => 'LinkedIn']);
+        $this->assertDatabaseMissing('sosial_media', ['platform' => 'GitHub']);
+        $this->assertDatabaseHas('sosial_media', [
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'platform' => 'Instagram',
+            'link_sosmed' => 'https://www.instagram.com/katsu_agi',
+        ]);
+    }
+
+    public function test_item13_cannot_upload_surat_keputusan_unless_status_is_diterima(): void
+    {
+        Storage::fake('local');
+
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-05',
+            'status_lamaran' => 'Pending',
+            'skor_kecocokan' => 88,
+        ]);
+
+        $pdfSk = UploadedFile::fake()->create('sk.pdf', 200, 'application/pdf');
+
+        // Blocked while status is Pending
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/surat-keputusan", [
+                'file_sk' => $pdfSk,
+            ])
+            ->assertSessionHasErrors(['file_sk']);
+
+        $this->assertDatabaseMissing('dokumen_pelamar', [
+            'id_lamaran' => $lamaran->id_lamaran,
+            'jenis_dokumen' => 'Surat Keputusan',
+        ]);
+
+        // Allowed after status becomes Diterima
+        $lamaran->update(['status_lamaran' => 'Diterima']);
+
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/surat-keputusan", [
+                'file_sk' => $pdfSk,
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('dokumen_pelamar', [
+            'id_lamaran' => $lamaran->id_lamaran,
+            'jenis_dokumen' => 'Surat Keputusan',
+        ]);
+    }
+
+    public function test_item14_download_sk_and_view_sk_have_distinct_content_disposition(): void
+    {
+        Storage::fake('local');
+
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-05',
+            'status_lamaran' => 'Diterima',
+            'skor_kecocokan' => 92,
+        ]);
+
+        $pdfSk = UploadedFile::fake()->create('sk_resmi.pdf', 200, 'application/pdf');
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$lamaran->id_lamaran}/surat-keputusan", [
+                'file_sk' => $pdfSk,
+            ])
+            ->assertSessionHas('success');
+
+        // Download endpoint must serve as attachment
+        $downloadResp = $this->actingAs($this->pelamar, 'pelamar')
+            ->get("/pelamar/applications/{$lamaran->id_lamaran}/surat-keputusan");
+        $downloadResp->assertOk();
+        $this->assertStringContainsString('attachment', (string) $downloadResp->headers->get('content-disposition'));
+
+        // View endpoint must serve inline for preview/print
+        $viewResp = $this->actingAs($this->pelamar, 'pelamar')
+            ->get("/pelamar/applications/{$lamaran->id_lamaran}/surat-keputusan/view");
+        $viewResp->assertOk();
+        $this->assertStringContainsString('inline', (string) $viewResp->headers->get('content-disposition'));
+    }
 }
