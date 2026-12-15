@@ -711,4 +711,31 @@ class TambahanPerbaikanTest extends TestCase
         $viewResp->assertOk();
         $this->assertStringContainsString('inline', (string) $viewResp->headers->get('content-disposition'));
     }
+
+    public function test_item14_download_sk_generates_valid_pdf_when_no_sk_uploaded(): void
+    {
+        $lamaran = Lamaran::create([
+            'id_pelamar' => $this->pelamar->id_pelamar,
+            'id_lowongan' => $this->lowongan->id_lowongan,
+            'tanggal_lamaran' => '2026-12-05',
+            'status_lamaran' => 'Diterima',
+            'skor_kecocokan' => 95,
+        ]);
+
+        $resp = $this->actingAs($this->pelamar, 'pelamar')
+            ->get("/pelamar/applications/{$lamaran->id_lamaran}/surat-keputusan");
+
+        $resp->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $resp->headers->get('content-type'));
+        $this->assertStringContainsString('attachment', (string) $resp->headers->get('content-disposition'));
+
+        $content = $resp->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $content);
+
+        $parser = new \Smalot\PdfParser\Parser();
+        $pdf = $parser->parseContent($content);
+        $text = $pdf->getText();
+        $this->assertStringContainsString('SURAT KEPUTUSAN PENERIMAAN KARYAWAN', $text);
+        $this->assertStringContainsString($this->pelamar->nama_lengkap, $text);
+    }
 }

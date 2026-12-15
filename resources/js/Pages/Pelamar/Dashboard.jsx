@@ -1374,72 +1374,51 @@ export default function Dashboard({ lamarans, lamaran }) {
                                     return (
                                     <>
                                         {!isRejected ? (
-                                            uploadedSK ? (
-                                                <div className="pelamar-sk-card">
-                                                    <div className="pelamar-sk-header">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="pelamar-sk-icon-box">
-                                                                PDF
-                                                            </div>
-                                                            <div>
-                                                                <h5 className="pelamar-sk-title">
-                                                                    {uploadedSK.file_dokumen}
-                                                                </h5>
-                                                                <p className="pelamar-sk-subtitle">
-                                                                    Dokumen Resmi Keputusan Penerimaan Kerja • Terverifikasi HRD
-                                                                </p>
-                                                            </div>
+                                            <div className="pelamar-sk-card">
+                                                <div className="pelamar-sk-header">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="pelamar-sk-icon-box">
+                                                            PDF
                                                         </div>
-                                                        <StatusBadge variant="success">
-                                                            RESMI DITERBITKAN
-                                                        </StatusBadge>
-                                                    </div>
-
-                                                    <p className="pelamar-sk-desc">
-                                                        Sistem telah menerima dan memproses Surat Keputusan (SK) dari tim HRD. Anda dapat mengunduh berkas ini sebagai bukti kelulusan seleksi dan arsip resmi untuk keperluan administrasi onboard.
-                                                    </p>
-
-                                                    <div className="pelamar-sk-actions">
-                                                        <a
-                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
-                                                            download={uploadedSK.file_dokumen || true}
-                                                            className="btn-sk-download"
-                                                        >
-                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                                                <polyline points="7 10 12 15 17 10"></polyline>
-                                                                <line x1="12" y1="15" x2="12" y2="3"></line>
-                                                            </svg>
-                                                            UNDUH SURAT KEPUTUSAN (PDF)
-                                                        </a>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <div className="pelamar-sk-card">
-                                                    <div className="pelamar-sk-header">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="pelamar-sk-icon-box">
-                                                                PDF
-                                                            </div>
-                                                            <div>
-                                                                <h5 className="pelamar-sk-title">
-                                                                    Surat Keputusan Belum Diunggah
-                                                                </h5>
-                                                                <p className="pelamar-sk-subtitle">
-                                                                    Menunggu Penerbitan &amp; Unggah Berkas Resmi dari Tim HRD
-                                                                </p>
-                                                            </div>
+                                                        <div>
+                                                            <h5 className="pelamar-sk-title">
+                                                                {uploadedSK
+                                                                    ? uploadedSK.file_dokumen
+                                                                    : `Surat_Keputusan_Penerimaan_${String(activeApp?.id_lamaran || '').padStart(4, '0')}.pdf`}
+                                                            </h5>
+                                                            <p className="pelamar-sk-subtitle">
+                                                                {uploadedSK
+                                                                    ? 'Dokumen Resmi Keputusan Penerimaan Kerja • Terverifikasi HRD'
+                                                                    : 'Dokumen Resmi Keputusan Penerimaan Kerja • Diterbitkan Sistem'}
+                                                            </p>
                                                         </div>
-                                                        <StatusBadge variant="outline">
-                                                            MENUNGGU SK HRD
-                                                        </StatusBadge>
                                                     </div>
-
-                                                    <p className="pelamar-sk-desc">
-                                                        Tim HRD sedang menyiapkan berkas Surat Keputusan (SK) resmi Anda dalam format PDF. Tombol untuk mengunduh Surat Keputusan akan tersedia secara otomatis setelah HRD mengunggah dokumen SK pada Status Kandidat.
-                                                    </p>
+                                                    <StatusBadge variant="success">
+                                                        RESMI DITERBITKAN
+                                                    </StatusBadge>
                                                 </div>
-                                            )
+
+                                                <p className="pelamar-sk-desc">
+                                                    {uploadedSK
+                                                        ? 'Sistem telah menerima dan memproses Surat Keputusan (SK) dari tim HRD. Anda dapat mengunduh berkas ini sebagai bukti kelulusan seleksi dan arsip resmi untuk keperluan administrasi onboard.'
+                                                        : 'Anda telah dinyatakan resmi diterima. Anda dapat langsung mengunduh berkas Surat Keputusan (SK) penerimaan kerja dalam format PDF di bawah ini sebagai bukti kelulusan seleksi dan arsip administrasi.'}
+                                                </p>
+
+                                                <div className="pelamar-sk-actions">
+                                                    <a
+                                                        href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
+                                                        download={uploadedSK?.file_dokumen || `Surat_Keputusan_Penerimaan_${String(activeApp?.id_lamaran || '').padStart(4, '0')}.pdf`}
+                                                        className="btn-sk-download"
+                                                    >
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                                        </svg>
+                                                        UNDUH SURAT KEPUTUSAN (PDF)
+                                                    </a>
+                                                </div>
+                                            </div>
                                         ) : (
                                             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 space-y-2">
                                                 <div className="font-bold uppercase tracking-wider text-sm">Hasil Akhir: Tidak Lolos Seleksi</div>

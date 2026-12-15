@@ -256,7 +256,14 @@ class PelamarController extends Controller
             ]);
         }
 
-        return view('documents.surat_keputusan', compact('lamaran'));
+        $pdfContent = app(\App\Services\SuratKeputusanPdfGenerator::class)->generate($lamaran);
+        $fileName = 'Surat_Keputusan_Penerimaan_' . str_pad((string) $lamaran->id_lamaran, 4, '0', STR_PAD_LEFT) . '.pdf';
+
+        return response($pdfContent, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            'Content-Length' => strlen($pdfContent),
+        ]);
     }
 
     /**
