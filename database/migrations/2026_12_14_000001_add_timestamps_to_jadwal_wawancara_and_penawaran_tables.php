@@ -6,35 +6,44 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const TABLES = ['jadwal_wawancara', 'penawaran'];
+    private const COLUMNS = ['created_at', 'updated_at'];
+
     public function up(): void
     {
-        Schema::table('jadwal_wawancara', function (Blueprint $table) {
-            if (!Schema::hasColumn('jadwal_wawancara', 'created_at')) {
-                $table->timestamps();
-            }
-        });
+        foreach (self::TABLES as $tableName) {
+            $missing = array_values(array_filter(
+                self::COLUMNS,
+                fn (string $column) => !Schema::hasColumn($tableName, $column)
+            ));
 
-        Schema::table('penawaran', function (Blueprint $table) {
-            if (!Schema::hasColumn('penawaran', 'created_at')) {
-                $table->timestamps();
+            if ($missing === []) {
+                continue;
             }
-        });
+
+            Schema::table($tableName, function (Blueprint $table) use ($missing) {
+                foreach ($missing as $column) {
+                    $table->timestamp($column)->nullable();
+                }
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('jadwal_wawancara', function (Blueprint $table) {
-            $cols = array_values(array_filter(['created_at', 'updated_at'], fn ($c) => Schema::hasColumn('jadwal_wawancara', $c)));
-            if (!empty($cols)) {
-                $table->dropColumn($cols);
-            }
-        });
+        foreach (self::TABLES as $tableName) {
+            $existing = array_values(array_filter(
+                self::COLUMNS,
+                fn (string $column) => Schema::hasColumn($tableName, $column)
+            ));
 
-        Schema::table('penawaran', function (Blueprint $table) {
-            $cols = array_values(array_filter(['created_at', 'updated_at'], fn ($c) => Schema::hasColumn('penawaran', $c)));
-            if (!empty($cols)) {
-                $table->dropColumn($cols);
+            if ($existing === []) {
+                continue;
             }
-        });
+
+            Schema::table($tableName, function (Blueprint $table) use ($existing) {
+                $table->dropColumn($existing);
+            });
+        }
     }
 };
