@@ -21,8 +21,13 @@ export default function HRDLogin({ status }) {
             <div className="w-full max-w-md">
                 {/* Header */}
                 <div className="text-center mb-8">
-                    <Link href="/" className="text-3xl font-black text-black tracking-tight uppercase">
-                        BlitzHire
+                    <Link href="/" className="inline-flex items-center justify-center gap-3 text-3xl font-black text-black tracking-tight uppercase">
+                        <img
+                            src="/images/logo-cbn-icon-gitlab-dark.png"
+                            alt="Cybers Blitz Nusantara"
+                            className="h-9 w-auto object-contain"
+                        />
+                        <span>BlitzHire</span>
                     </Link>
                     <p className="mt-2 text-gray-500 font-bold text-xs uppercase tracking-wider">HR Portal — Admin Access</p>
                 </div>

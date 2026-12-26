@@ -132,9 +132,12 @@
     <div class="page">
         <!-- Kop Surat -->
         <div class="kop-surat">
-            <div class="kop-logo">
-                <span style="color:#FF7200;">CYBERS BLITZ</span><br>
-                <span>NUSANTARA</span>
+            <div class="kop-logo" style="display:flex; align-items:center; gap:12px;">
+                <img src="{{ asset('images/logo-cbn-icon-gitlab-dark.png') }}" alt="Logo CBN" style="height:44px; width:auto; display:block;">
+                <div>
+                    <span style="color:#FF7200;">CYBERS BLITZ</span><br>
+                    <span>NUSANTARA</span>
+                </div>
             </div>
             <div class="kop-info">
                 <strong>PT CYBERS BLITZ NUSANTARA</strong><br>

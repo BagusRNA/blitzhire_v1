@@ -1,16 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { Head, useForm, Link, router } from '@inertiajs/react';
 
-export default function ForgotPassword({ status, step: initialStep = 'email', email: initialEmail = '', role = 'pelamar' }) {
+export default function ForgotPassword({
+    status,
+    step: initialStep = 'email',
+    email: initialEmail = '',
+    role = 'pelamar',
+    resendCooldown: initialCooldown = 0,
+    expiryMinutes = 10,
+}) {
     const [currentStep, setCurrentStep] = useState(initialStep);
     const [popupMessage, setPopupMessage] = useState(null);
+    const [cooldown, setCooldown] = useState(initialCooldown);
+    const [resending, setResending] = useState(false);
 
-    // Sync currentStep when props update
+    // Sync currentStep & cooldown when props update
     useEffect(() => {
         if (initialStep) {
             setCurrentStep(initialStep);
         }
     }, [initialStep]);
+
+    useEffect(() => {
+        setCooldown(initialCooldown || 0);
+    }, [initialCooldown]);
+
+    useEffect(() => {
+        if (cooldown <= 0) return undefined;
+        const timer = setInterval(() => {
+            setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [cooldown]);
 
     // Show popup if status indicates OTP confirmed or password created
     useEffect(() => {
@@ -41,9 +62,6 @@ export default function ForgotPassword({ status, step: initialStep = 'email', em
         e.preventDefault();
         emailForm.post(route('password.email'), {
             preserveScroll: true,
-            onSuccess: () => {
-                // Controller sets session reset_step to 'otp'
-            },
         });
     };
 
@@ -51,9 +69,15 @@ export default function ForgotPassword({ status, step: initialStep = 'email', em
         e.preventDefault();
         otpForm.post(route('password.verifyOtp'), {
             preserveScroll: true,
-            onSuccess: () => {
-                // Controller sets session reset_step to 'new_password'
-            },
+        });
+    };
+
+    const handleResendOtp = () => {
+        if (cooldown > 0 || resending) return;
+        setResending(true);
+        router.post(route('password.resendOtp'), {}, {
+            preserveScroll: true,
+            onFinish: () => setResending(false),
         });
     };
 
@@ -91,7 +115,14 @@ export default function ForgotPassword({ status, step: initialStep = 'email', em
             )}
 
             <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-                <Link href="/" className="text-3xl font-black text-black tracking-tight uppercase">BlitzHire</Link>
+                <Link href="/" className="inline-flex items-center justify-center gap-3 text-3xl font-black text-black tracking-tight uppercase">
+                    <img
+                        src="/images/logo-cbn-icon-gitlab-dark.png"
+                        alt="Cybers Blitz Nusantara"
+                        className="h-9 w-auto object-contain"
+                    />
+                    <span>BlitzHire</span>
+                </Link>
                 <h2 className="mt-4 text-xl font-bold text-black uppercase tracking-tight">Lupa Kata Sandi</h2>
                 <p className="mt-2 text-xs text-gray-500 mb-6">
                     {currentStep === 'email' && 'Masukkan email terdaftar Anda untuk menerima kode OTP pemulihan kata sandi.'}
@@ -160,12 +191,13 @@ export default function ForgotPassword({ status, step: initialStep = 'email', em
                                     <input
                                         id="kode"
                                         type="text"
+                                        inputMode="numeric"
                                         name="kode"
                                         maxLength={6}
                                         value={otpForm.data.kode}
-                                        placeholder="123456"
+                                        placeholder="••••••"
                                         className="auth-standalone-input tracking-widest text-center text-lg font-bold"
-                                        onChange={(e) => otpForm.setData('kode', e.target.value)}
+                                        onChange={(e) => otpForm.setData('kode', e.target.value.replace(/\D/g, '').slice(0, 6))}
                                     />
                                 </div>
                                 {otpForm.errors.kode && (
@@ -174,8 +206,22 @@ export default function ForgotPassword({ status, step: initialStep = 'email', em
                                     </p>
                                 )}
                                 <p className="text-[11px] text-gray-500 mt-2 text-center">
-                                    Gunakan kode <strong className="text-black font-mono">123456</strong> untuk pengujian.
+                                    Kode OTP 6 digit telah dikirim ke <strong className="text-black">{initialEmail || emailForm.data.email}</strong> dan berlaku selama {expiryMinutes} menit.
                                 </p>
+                                <div className="mt-2 text-center">
+                                    <button
+                                        type="button"
+                                        onClick={handleResendOtp}
+                                        disabled={cooldown > 0 || resending}
+                                        className="text-[11px] font-bold text-black hover:underline disabled:text-gray-400 disabled:no-underline"
+                                    >
+                                        {resending
+                                            ? 'Mengirim ulang...'
+                                            : cooldown > 0
+                                                ? `Kirim ulang OTP (${cooldown}d)`
+                                                : 'Kirim ulang kode OTP'}
+                                    </button>
+                                </div>
                             </div>
 
                             <div>

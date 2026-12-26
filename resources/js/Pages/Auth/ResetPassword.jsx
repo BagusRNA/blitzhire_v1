@@ -25,7 +25,14 @@ export default function ResetPassword({ token, email }) {
             <Head title="Reset Password - BlitzHire" />
 
             <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-                <Link href="/" className="text-3xl font-black text-black tracking-tight uppercase">BlitzHire</Link>
+                <Link href="/" className="inline-flex items-center justify-center gap-3 text-3xl font-black text-black tracking-tight uppercase">
+                    <img
+                        src="/images/logo-cbn-icon-gitlab-dark.png"
+                        alt="Cybers Blitz Nusantara"
+                        className="h-9 w-auto object-contain"
+                    />
+                    <span>BlitzHire</span>
+                </Link>
                 <h2 className="mt-4 text-xl font-bold text-black uppercase tracking-tight mb-6">Set new password</h2>
             </div>
 

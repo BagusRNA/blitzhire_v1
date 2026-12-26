@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Lamaran;
 use App\Models\JadwalWawancara;
+use App\Services\ApplicationNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -84,8 +85,9 @@ class LamaranDetailController extends Controller
         ]);
 
         $lamaran = $this->getLamaran($id_lamaran);
+        $wasScreening = strtolower(trim((string) $lamaran->status_lamaran)) === 'screening';
 
-        JadwalWawancara::create([
+        $jadwal = JadwalWawancara::create([
             'id_lamaran'        => $id_lamaran,
             'tanggal_wawancara' => $request->tanggal_wawancara,
             'lokasi'            => $request->lokasi ?? '-',
@@ -97,6 +99,12 @@ class LamaranDetailController extends Controller
 
         $lamaran->update(['status_lamaran' => 'Wawancara']);
 
+        $notifier = app(ApplicationNotificationService::class);
+        if ($wasScreening) {
+            $notifier->sendScreeningResult($lamaran, true, false);
+        }
+        $notifier->sendInterviewScheduled($lamaran, $jadwal, 'baru');
+
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Jadwal wawancara berhasil dibuat.');
     }
@@ -106,6 +114,8 @@ class LamaranDetailController extends Controller
     {
         $lamaran = $this->getLamaran($id_lamaran);
         $lamaran->update(['status_lamaran' => 'Penawaran']);
+
+        app(ApplicationNotificationService::class)->sendScreeningResult($lamaran, true, true);
 
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Kandidat dilanjutkan tanpa wawancara.');
@@ -187,7 +197,7 @@ class LamaranDetailController extends Controller
             $catatan .= ' Catatan: ' . $request->alasan_hrd;
         }
 
-        JadwalWawancara::create([
+        $jadwalBaru = JadwalWawancara::create([
             'id_lamaran'        => $id_lamaran,
             'tanggal_wawancara' => $request->tanggal_wawancara,
             'lokasi'            => $request->lokasi ?? '-',
@@ -197,6 +207,13 @@ class LamaranDetailController extends Controller
             'link_meeting'      => trim((string) $request->link_meeting),
             'catatan'           => $catatan,
         ]);
+
+        app(ApplicationNotificationService::class)->sendInterviewScheduled(
+            $lamaran,
+            $jadwalBaru,
+            'jadwal_ulang',
+            $request->alasan_hrd
+        );
 
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Jadwal wawancara berhasil disetujui dan diperbarui.');
@@ -223,6 +240,13 @@ class LamaranDetailController extends Controller
                 'status_wawancara' => 'Terjadwal',
                 'catatan'          => $catatanBaru,
             ]);
+
+            app(ApplicationNotificationService::class)->sendInterviewScheduled(
+                $lamaran,
+                $wawancara,
+                'tolak_jadwal_ulang',
+                $request->alasan_penolakan
+            );
         }
 
         return redirect()->route('hrd.manajemen-kandidat')
@@ -301,6 +325,12 @@ class LamaranDetailController extends Controller
 
         $lamaran->update(['status_lamaran' => 'Penawaran']);
 
+        app(ApplicationNotificationService::class)->sendInterviewResult(
+            $lamaran,
+            true,
+            $request->filled('catatan') ? (string) $request->catatan : null
+        );
+
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Kandidat dilanjutkan ke tahap Penawaran.');
     }
@@ -324,6 +354,8 @@ class LamaranDetailController extends Controller
         $lamaran = $this->getLamaran($id_lamaran);
         $lamaran->update(['status_lamaran' => 'Diterima']);
 
+        app(ApplicationNotificationService::class)->sendAcceptedWithSk($lamaran, false);
+
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Kandidat diterima (Hired).');
     }
@@ -331,7 +363,8 @@ class LamaranDetailController extends Controller
     public function tolak(Request $request, $id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
-        
+        $previousStatus = strtolower(trim((string) $lamaran->status_lamaran));
+
         // Simpan catatan wawancara jika ada (dari HasilWawancara)
         if ($request->filled('catatan')) {
             $jadwal = $lamaran->wawancara->last();
@@ -341,6 +374,14 @@ class LamaranDetailController extends Controller
         }
 
         $lamaran->update(['status_lamaran' => 'Ditolak']);
+
+        $notifier = app(ApplicationNotificationService::class);
+        $catatan = $request->filled('catatan') ? (string) $request->catatan : null;
+        if ($previousStatus === 'screening') {
+            $notifier->sendScreeningResult($lamaran, false, false, $catatan);
+        } else {
+            $notifier->sendInterviewResult($lamaran, false, $catatan);
+        }
 
         return redirect()->route('hrd.manajemen-kandidat')
             ->with('success', 'Kandidat ditolak.');
@@ -454,6 +495,9 @@ class LamaranDetailController extends Controller
                 'tanggal_upload' => now(),
             ]);
         }
+
+        $lamaran->load('dokumen');
+        app(ApplicationNotificationService::class)->sendAcceptedWithSk($lamaran, true);
 
         return redirect()->back()
             ->with('success', 'Surat Keputusan berhasil diunggah. Pelamar kini dapat mengunduh dokumen SK ini di portal pelamar.');

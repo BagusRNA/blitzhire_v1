@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lamaran;
 use App\Models\JadwalWawancara;
 use App\Models\Penawaran;
+use App\Services\ApplicationNotificationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -34,8 +35,27 @@ class HRDCandidateController extends Controller
             'status_lamaran' => 'required|string|max:30'
         ]);
 
-        $lamaran = Lamaran::findOrFail($id_lamaran);
+        $lamaran = Lamaran::with(['pelamar', 'lowongan', 'dokumen'])->findOrFail($id_lamaran);
+        $previousStatus = strtolower(trim((string) $lamaran->status_lamaran));
+        $newStatus = strtolower(trim((string) $request->status_lamaran));
         $lamaran->update(['status_lamaran' => $request->status_lamaran]);
+
+        if ($previousStatus !== $newStatus) {
+            $notifier = app(ApplicationNotificationService::class);
+            if ($previousStatus === 'screening' && in_array($newStatus, ['wawancara', 'interview'], true)) {
+                $notifier->sendScreeningResult($lamaran, true, false);
+            } elseif ($previousStatus === 'screening' && in_array($newStatus, ['penawaran', 'offer'], true)) {
+                $notifier->sendScreeningResult($lamaran, true, true);
+            } elseif ($previousStatus === 'screening' && $newStatus === 'ditolak') {
+                $notifier->sendScreeningResult($lamaran, false);
+            } elseif (in_array($previousStatus, ['wawancara', 'interview'], true) && in_array($newStatus, ['penawaran', 'offer'], true)) {
+                $notifier->sendInterviewResult($lamaran, true);
+            } elseif ($newStatus === 'ditolak') {
+                $notifier->sendInterviewResult($lamaran, false);
+            } elseif ($newStatus === 'diterima') {
+                $notifier->sendAcceptedWithSk($lamaran, false);
+            }
+        }
 
         return back()->with('success', 'Candidate status updated.');
     }
@@ -71,15 +91,16 @@ class HRDCandidateController extends Controller
         ]);
 
         // Auto-update status lamaran → Wawancara
-        $lamaran = Lamaran::with('pelamar')->findOrFail($id_lamaran);
+        $lamaran = Lamaran::with(['pelamar', 'lowongan'])->findOrFail($id_lamaran);
+        $wasScreening = strtolower(trim((string) $lamaran->status_lamaran)) === 'screening';
         $lamaran->update(['status_lamaran' => 'Wawancara']);
 
-        // Kirim notifikasi email
-        try {
-            $lamaran->pelamar->notify(new \App\Notifications\InterviewScheduledNotification($jadwal));
-        } catch (\Exception $e) {
-            // Tidak gagalkan proses jika email error
+        // Kirim notifikasi email (sinkron via SMTP)
+        $notifier = app(ApplicationNotificationService::class);
+        if ($wasScreening) {
+            $notifier->sendScreeningResult($lamaran, true, false);
         }
+        $notifier->sendInterviewScheduled($lamaran, $jadwal, 'baru', $request->catatan);
 
         return redirect()->route('hrd.kandidat.status_wawancara', $id_lamaran)
             ->with('success', 'Jadwal wawancara telah dibuat.');

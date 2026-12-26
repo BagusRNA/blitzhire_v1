@@ -18,11 +18,11 @@ export default function Header() {
             <div className="header-inner">
                 <div className="header-row">
                     <Link href="/" className="header-brand-link">
-                        <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M10,85 L35,35 L60,85 Z" fill="#FF7200"/>
-                            <path d="M40,15 L90,15 L65,65 Z" fill="#9A0036"/>
-                            <path d="M30,30 L55,80 L75,40 L50,90 Z" fill="#1C2434"/>
-                        </svg>
+                        <img
+                            src="/images/logo-cbn-icon-gitlab-dark.png"
+                            alt="Cybers Blitz Nusantara"
+                            className="h-10 w-auto object-contain flex-shrink-0"
+                        />
                         <div className="brand-text">
                             <div>Cybers Blitz</div>
                             <div>Nusantara</div>

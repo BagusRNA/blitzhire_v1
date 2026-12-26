@@ -34,8 +34,16 @@ Route::prefix('kandidat')->name('pelamar.auth.')->group(function () {
 // ─── Password Reset / Lupa Sandi ───────────────────────────
 Route::middleware('guest')->group(function () {
     Route::get('forgot-password', [LupaSandiController::class, 'showForm'])->name('password.request');
-    Route::post('forgot-password', [LupaSandiController::class, 'sendOtp'])->name('password.email');
-    Route::post('forgot-password/verify-otp', [LupaSandiController::class, 'verifyOtp'])->name('password.verifyOtp');
+    Route::get('forgot-password/verify-link', [LupaSandiController::class, 'openOtpFromLink'])->name('password.otpLink');
+    Route::post('forgot-password', [LupaSandiController::class, 'sendOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+    Route::post('forgot-password/resend-otp', [LupaSandiController::class, 'resendOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.resendOtp');
+    Route::post('forgot-password/verify-otp', [LupaSandiController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1')
+        ->name('password.verifyOtp');
     Route::post('forgot-password/reset', [LupaSandiController::class, 'resetPassword'])->name('password.resetPassword');
     Route::post('reset-password', [LupaSandiController::class, 'resetPassword'])->name('password.store');
 });

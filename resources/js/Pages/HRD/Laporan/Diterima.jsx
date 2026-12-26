@@ -60,9 +60,16 @@ export default function LaporanDiterima({ laporan = [], filters = {} }) {
             <div className="max-w-6xl mx-auto bg-white p-8 sm:p-12 border border-gray-200 rounded shadow-xs print:shadow-none print:border-none print:p-0">
                 {/* Letterhead */}
                 <div className="border-b-2 border-gray-900 pb-4 mb-6 flex justify-between items-end">
-                    <div>
-                        <h1 className="text-2xl font-black tracking-tight text-gray-900 uppercase">BlitzHire</h1>
-                        <p className="text-xs text-gray-600">Applicant Tracking & Recruitment System</p>
+                    <div className="flex items-center gap-3">
+                        <img
+                            src="/images/logo-cbn-icon-gitlab-dark.png"
+                            alt="Cybers Blitz Nusantara"
+                            className="h-9 w-auto object-contain flex-shrink-0"
+                        />
+                        <div>
+                            <h1 className="text-2xl font-black tracking-tight text-gray-900 uppercase">BlitzHire</h1>
+                            <p className="text-xs text-gray-600">Applicant Tracking & Recruitment System</p>
+                        </div>
                     </div>
                     <div className="text-right">
                         <h2 className="text-sm font-bold uppercase text-gray-900">Laporan Pelamar Diterima (Hired)</h2>

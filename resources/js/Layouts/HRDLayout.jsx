@@ -29,11 +29,11 @@ export default function HRDLayout({ title, children }) {
 
                 {/* 1. Logo brand di atas sidebar */}
                 <div className="hrd-sidebar-logo">
-                    <svg width="40" height="40" viewBox="0 0 100 100" fill="none" className="flex-shrink-0">
-                        <path d="M10,85 L35,35 L60,85 Z" fill="#FF7200"/>
-                        <path d="M40,15 L90,15 L65,65 Z" fill="#9A0036"/>
-                        <path d="M30,30 L55,80 L75,40 L50,90 Z" fill="#1C2434"/>
-                    </svg>
+                    <img
+                        src="/images/logo-cbn-icon-gitlab-dark.png"
+                        alt="Cybers Blitz Nusantara"
+                        className="h-8 w-auto object-contain flex-shrink-0"
+                    />
                     <div className="hrd-sidebar-logo-text">
                         <span>Cybers Blitz</span>
                         <span>Nusantara</span>
@@ -146,10 +146,13 @@ export default function HRDLayout({ title, children }) {
                 <footer className="hrd-footer">
                     <div className="hrd-footer-inner">
                         <div className="flex items-center gap-2">
-                            <svg width="20" height="20" viewBox="0 0 100 100" fill="none">
-                                <path d="M10,85 L35,35 L60,85 Z" fill="#FF7200"/>
-                                <path d="M40,15 L90,15 L65,65 Z" fill="#9A0036"/>
-                            </svg>
+                            <span className="inline-flex items-center justify-center rounded bg-white p-0.5 flex-shrink-0">
+                                <img
+                                    src="/images/logo-cbn-icon-gitlab-dark.png"
+                                    alt="Cybers Blitz Nusantara"
+                                    className="h-4 w-auto object-contain"
+                                />
+                            </span>
                             <span>Cybers Blitz Nusantara &nbsp;•&nbsp; 20XX</span>
                         </div>
                         <a href="mailto:contact@cybersblitz.id" className="hrd-footer-link">CONTACT US</a>
