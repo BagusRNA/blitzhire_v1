@@ -79,6 +79,11 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                   return true;
               });
 
+    const isInternshipType = (tipe = "") => {
+        const normalized = String(tipe || "").trim().toLowerCase();
+        return normalized.includes("intern") || normalized.includes("pkl") || normalized.includes("magang");
+    };
+
     const isOfferStatus = (value) => ["Penawaran", "Offer"].includes(value);
 
     const byStatus = (status) =>
@@ -150,6 +155,16 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
         }
 
         if (colKey === "Penawaran") {
+            if (isInternshipType(item.lowongan?.tipe_pekerjaan)) {
+                return (
+                    <Link
+                        href={route("hrd.kandidat.detail", item.id_lamaran)}
+                        className="hrd-kcard-schedule-btn"
+                    >
+                        → Status Kandidat
+                    </Link>
+                );
+            }
             return (
                 <Link
                     href={route("hrd.kandidat.penawaran", item.id_lamaran)}
@@ -786,7 +801,10 @@ export default function ManajemenKandidat({ lamaran = [], confirmedInterviews = 
                         >
                             <option value="Screening">Tahap Screening</option>
                             <option value="Wawancara">Tahap Wawancara</option>
-                            <option value="Penawaran">Tahap Penawaran</option>
+                            {!isInternshipType(revertModalItem?.lowongan?.tipe_pekerjaan) && (
+                                <option value="Penawaran">Tahap Penawaran</option>
+                            )}
+                            <option value="Pending">Status Kandidat (Pending)</option>
                         </select>
                     </div>
 

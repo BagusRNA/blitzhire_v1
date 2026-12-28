@@ -109,16 +109,19 @@ class LamaranDetailController extends Controller
             ->with('success', 'Jadwal wawancara berhasil dibuat.');
     }
 
-    /** POST: Lanjut tanpa wawancara (skip ke Penawaran) */
+    /** POST: Lanjut tanpa wawancara (skip ke Penawaran, atau Status Kandidat untuk PKL/Magang) */
     public function lanjutTanpaWawancara($id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
-        $lamaran->update(['status_lamaran' => 'Penawaran']);
+        $isInternship = (bool) $lamaran->lowongan?->isInternship();
+        $lamaran->update(['status_lamaran' => $isInternship ? 'Pending' : 'Penawaran']);
 
         app(ApplicationNotificationService::class)->sendScreeningResult($lamaran, true, true);
 
         return redirect()->route('hrd.manajemen-kandidat')
-            ->with('success', 'Kandidat dilanjutkan tanpa wawancara.');
+            ->with('success', $isInternship
+                ? 'Kandidat PKL/Magang dilanjutkan tanpa wawancara langsung ke Status Kandidat.'
+                : 'Kandidat dilanjutkan tanpa wawancara.');
     }
 
     // ─── 3. Jadwal Ulang ────────────────────────────────────────────────────
@@ -350,6 +353,7 @@ class LamaranDetailController extends Controller
     public function lanjutPenawaran(Request $request, $id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
+        $isInternship = (bool) $lamaran->lowongan?->isInternship();
 
         // Tandai wawancara terakhir sebagai Selesai dan simpan catatan wawancara jika ada (IR25 / TC41)
         $jadwal = $lamaran->wawancara->last();
@@ -368,7 +372,8 @@ class LamaranDetailController extends Controller
             $cleanNote = trim((string) $request->catatan);
         }
 
-        $lamaran->update(['status_lamaran' => 'Penawaran']);
+        // Untuk lowongan PKL/Magang tidak ada tahap Penawaran: langsung ke Status Kandidat (Pending)
+        $lamaran->update(['status_lamaran' => $isInternship ? 'Pending' : 'Penawaran']);
 
         app(ApplicationNotificationService::class)->sendInterviewResult(
             $lamaran,
@@ -377,7 +382,9 @@ class LamaranDetailController extends Controller
         );
 
         return redirect()->route('hrd.manajemen-kandidat')
-            ->with('success', 'Kandidat dilanjutkan ke tahap Penawaran.');
+            ->with('success', $isInternship
+                ? 'Kandidat PKL/Magang dilanjutkan langsung ke Status Kandidat.'
+                : 'Kandidat dilanjutkan ke tahap Penawaran.');
     }
 
     /**
@@ -459,6 +466,9 @@ class LamaranDetailController extends Controller
         if (!in_array($targetStatus, ['Screening', 'Wawancara', 'Penawaran', 'Pending'])) {
             $targetStatus = 'Screening';
         }
+        if ($lamaran->lowongan?->isInternship() && $targetStatus === 'Penawaran') {
+            $targetStatus = 'Pending';
+        }
 
         $lamaran->update(['status_lamaran' => $targetStatus]);
 
@@ -508,6 +518,48 @@ class LamaranDetailController extends Controller
                 'Content-Disposition' => 'inline; filename="' . $dok->file_dokumen . '"',
             ]
         );
+    }
+
+    /**
+     * Upload Surat Sebelum SK (Surat Balasan / Pengantar / Keterangan) oleh HRD
+     */
+    public function uploadSuratSebelumSk(Request $request, $id_lamaran)
+    {
+        $request->validate([
+            'file_surat' => 'required|file|mimes:pdf|max:5120',
+        ], [
+            'file_surat.required' => 'File surat sebelum SK wajib diunggah.',
+            'file_surat.mimes'    => 'Format file surat sebelum SK harus berformat PDF.',
+            'file_surat.max'      => 'Ukuran file surat sebelum SK maksimal 5MB.',
+        ]);
+
+        $lamaran = $this->getLamaran($id_lamaran);
+        $file = $request->file('file_surat');
+        $fileName = 'Surat_Sebelum_SK_' . $lamaran->id_lamaran . '_' . time() . '.pdf';
+        $path = $file->storeAs('pelamar/dokumen', $fileName, 'local');
+
+        $existing = \App\Models\DokumenPelamar::where('id_lamaran', $lamaran->id_lamaran)
+            ->where('jenis_dokumen', 'Surat Sebelum SK')
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'file_dokumen'   => $fileName,
+                'path_file'      => $path,
+                'tanggal_upload' => now(),
+            ]);
+        } else {
+            \App\Models\DokumenPelamar::create([
+                'id_lamaran'     => $lamaran->id_lamaran,
+                'jenis_dokumen'  => 'Surat Sebelum SK',
+                'file_dokumen'   => $fileName,
+                'path_file'      => $path,
+                'tanggal_upload' => now(),
+            ]);
+        }
+
+        return redirect()->back()
+            ->with('success', 'Surat sebelum SK berhasil diunggah. Pelamar kini dapat mengunduh dokumen tersebut di portal pelamar.');
     }
 
     /**

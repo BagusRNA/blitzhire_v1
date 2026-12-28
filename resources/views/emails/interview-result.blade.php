@@ -36,7 +36,7 @@
         <tr>
             <td style="font-size:13px; color:#52525b; padding:4px 0;">Hasil Wawancara</td>
             <td style="font-size:13px; font-weight:700; padding:4px 0; color:{{ $passed ? '#166534' : '#991b1b' }};">
-                {{ $passed ? 'Lolos ke Tahap Penawaran' : 'Tidak Lolos Tahap Wawancara' }}
+                {{ $passed ? ($isInternship ? 'Lolos ke Status Kandidat' : 'Lolos ke Tahap Penawaran') : 'Tidak Lolos Tahap Wawancara' }}
             </td>
         </tr>
     </table>
@@ -57,7 +57,7 @@
         @endif
 
         <p style="margin:0 0 24px; font-size:14px; line-height:1.6; color:#3f3f46;">
-            Lamaran Anda sekarang memasuki tahap <strong>Penawaran</strong>. Pantau dashboard pelamar Anda untuk melihat perkembangan dan rincian tahap selanjutnya hingga keputusan akhir.
+            Lamaran Anda sekarang memasuki tahap <strong>{{ $isInternship ? 'Status Kandidat (kelengkapan dokumen dan keputusan akhir)' : 'Penawaran' }}</strong>. Pantau dashboard pelamar Anda untuk melihat perkembangan dan rincian tahap selanjutnya hingga keputusan akhir.
         </p>
     @else
         <p style="margin:0 0 16px; font-size:14px; line-height:1.6; color:#3f3f46;">

@@ -227,8 +227,13 @@ class JobController extends Controller
         $validated['lokasi'] = $validated['lokasi'] ?? '-';
         $validated['tipe_pekerjaan'] = $validated['tipe_pekerjaan'] ?? 'Full-Time';
         $validated['deskripsi'] = $validated['deskripsi'] ?? '-';
-        $validated['gaji_min'] = $validated['gaji_min'] ?? 0;
-        $validated['gaji_max'] = $validated['gaji_max'] ?? 0;
+        if (Lowongan::isInternshipType($validated['tipe_pekerjaan'])) {
+            $validated['gaji_min'] = 0;
+            $validated['gaji_max'] = 0;
+        } else {
+            $validated['gaji_min'] = $validated['gaji_min'] ?? 0;
+            $validated['gaji_max'] = $validated['gaji_max'] ?? 0;
+        }
         $validated['kualifikasi'] = $validated['kualifikasi'] ?? '-';
         $validated['tanggal_buka'] = $validated['tanggal_buka'] ?? now()->toDateString();
         $validated['tanggal_tutup'] = $validated['tanggal_tutup'] ?? now()->addDays(30)->toDateString();
@@ -298,8 +303,13 @@ class JobController extends Controller
         $validated['lokasi'] = $validated['lokasi'] ?? $lowongan->lokasi ?? '-';
         $validated['tipe_pekerjaan'] = $validated['tipe_pekerjaan'] ?? $lowongan->tipe_pekerjaan ?? 'Full-Time';
         $validated['deskripsi'] = $validated['deskripsi'] ?? $lowongan->deskripsi ?? '-';
-        $validated['gaji_min'] = $validated['gaji_min'] ?? 0;
-        $validated['gaji_max'] = $validated['gaji_max'] ?? 0;
+        if (Lowongan::isInternshipType($validated['tipe_pekerjaan'])) {
+            $validated['gaji_min'] = 0;
+            $validated['gaji_max'] = 0;
+        } else {
+            $validated['gaji_min'] = $validated['gaji_min'] ?? 0;
+            $validated['gaji_max'] = $validated['gaji_max'] ?? 0;
+        }
         $validated['kualifikasi'] = $validated['kualifikasi'] ?? $lowongan->kualifikasi ?? '-';
 
         $lowongan->update($validated);

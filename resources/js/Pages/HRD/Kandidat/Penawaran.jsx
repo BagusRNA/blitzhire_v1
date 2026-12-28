@@ -8,7 +8,10 @@ export default function Penawaran({ lamaran }) {
         : null;
 
     const offerStatus = existingOffer?.status_penawaran || null;
-    const isWaitingOffer = String(offerStatus || '').trim().toLowerCase() === 'menunggu';
+    const tipePekerjaan = String(lamaran.lowongan?.tipe_pekerjaan || '').trim().toLowerCase();
+    const isInternship = tipePekerjaan.includes('intern') || tipePekerjaan.includes('pkl') || tipePekerjaan.includes('magang');
+
+    const isWaitingOffer = !isInternship && String(offerStatus || '').trim().toLowerCase() === 'menunggu';
     const isAcceptedOffer = String(offerStatus || '').trim().toLowerCase() === 'diterima';
 
     const { data, setData, post, processing, errors } = useForm({
@@ -35,10 +38,14 @@ export default function Penawaran({ lamaran }) {
         return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
     };
 
+    const isSuratSebelumSk = (jenis = '') => {
+        return String(jenis || '').trim().toLowerCase() === 'surat sebelum sk';
+    };
+
     const dokumenTambahan = (lamaran.dokumen || []).filter(d => {
         const j = (d.jenis_dokumen || '').toLowerCase();
         const isCv = j.includes('cv') || j.includes('resume');
-        return !isCv && !isSuratKeputusan(d.jenis_dokumen);
+        return !isCv && !isSuratKeputusan(d.jenis_dokumen) && !isSuratSebelumSk(d.jenis_dokumen);
     });
 
     const handleLanjutStatusKandidat = () => {
@@ -107,6 +114,20 @@ export default function Penawaran({ lamaran }) {
                     </div>
                 )}
 
+                {isInternship ? (
+                    <div className="kandidat-box space-y-4">
+                        <div className="p-4 bg-blue-50 border border-blue-300 rounded-md text-xs text-blue-900 leading-relaxed">
+                            <strong>Lowongan Internship / PKL:</strong> Tidak ada tahap penawaran gaji untuk kandidat Internship / PKL. Setelah tahap wawancara, kandidat langsung dilanjutkan ke <strong>Status Kandidat</strong> untuk unggah surat sebelum SK, keputusan akhir, dan penerbitan SK.
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleLanjutStatusKandidat}
+                            className="btn-primary w-full text-xs cursor-pointer font-bold tracking-wider uppercase"
+                        >
+                            LANJUT KE STATUS KANDIDAT (UPLOAD SURAT &amp; KEPUTUSAN AKHIR) →
+                        </button>
+                    </div>
+                ) : (
                 <form onSubmit={submitPenawaran} className="kandidat-form-flow">
                     {/* Form Fields */}
                     <div className="kandidat-form-grid-2">
@@ -195,6 +216,7 @@ export default function Penawaran({ lamaran }) {
                         </button>
                     </div>
                 </form>
+                )}
 
                 {/* ── Berkas & Dokumen Tambahan Pelamar (HRD 21) ── */}
                 {dokumenTambahan.length > 0 && (

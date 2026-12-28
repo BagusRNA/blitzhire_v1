@@ -87,46 +87,70 @@ export default function Dashboard({ lamarans, lamaran }) {
         return `#${String(id).padStart(4, '0')}`;
     };
 
-    const stepperSteps = [
-        'Lamaran Diterima',
-        'Screening',
-        'Wawancara',
-        'Penawaran',
-        'Dokumen Tambahan',
-        'Surat Keputusan',
-    ];
+    const isInternshipType = (tipe = '') => {
+        const normalized = String(tipe || '').trim().toLowerCase();
+        return normalized.includes('intern') || normalized.includes('pkl') || normalized.includes('magang');
+    };
+
+    const isActiveInternship = isInternshipType(activeApp?.lowongan?.tipe_pekerjaan);
+
+    const stepperStages = isActiveInternship
+        ? [
+            { key: 'submitted', label: 'Lamaran Diterima' },
+            { key: 'screening', label: 'Screening' },
+            { key: 'wawancara', label: 'Wawancara' },
+            { key: 'dokumen', label: 'Dokumen Tambahan' },
+            { key: 'sk', label: 'Surat Keputusan' },
+        ]
+        : [
+            { key: 'submitted', label: 'Lamaran Diterima' },
+            { key: 'screening', label: 'Screening' },
+            { key: 'wawancara', label: 'Wawancara' },
+            { key: 'penawaran', label: 'Penawaran' },
+            { key: 'dokumen', label: 'Dokumen Tambahan' },
+            { key: 'sk', label: 'Surat Keputusan' },
+        ];
+
+    const stepperSteps = stepperStages.map((s) => s.label);
 
     // Stage calculations for Stepper
-    // Stepper stages:
-    // 0: Lamaran Diterima
-    // 1: Screening
-    // 2: Wawancara
-    // 3: Penawaran
-    // 4: Dokumen Tambahan
-    // 5: Surat Keputusan
     const getStageIndex = (app) => {
         if (!app) return 0;
+        const stages = isInternshipType(app.lowongan?.tipe_pekerjaan)
+            ? ['submitted', 'screening', 'wawancara', 'dokumen', 'sk']
+            : ['submitted', 'screening', 'wawancara', 'penawaran', 'dokumen', 'sk'];
+        const idxOf = (key) => {
+            const found = stages.indexOf(key);
+            return found >= 0 ? found : stages.indexOf('dokumen');
+        };
         const status = (app.status_lamaran || '').toLowerCase();
-        if (status.includes('diterima') || status.includes('hired')) return 5;
+        if (status.includes('diterima') || status.includes('hired')) return idxOf('sk');
         if (status.includes('ditolak')) {
-            if (app.penawaran && app.penawaran.length > 0) return 5;
-            if (app.wawancara && app.wawancara.length > 0) return 2;
-            return 1;
+            if (!isInternshipType(app.lowongan?.tipe_pekerjaan) && app.penawaran && app.penawaran.length > 0) return idxOf('sk');
+            if (app.wawancara && app.wawancara.length > 0) return idxOf('wawancara');
+            return idxOf('screening');
         }
-        if (status.includes('dokumen') || status.includes('pending')) return 4;
+        if (status.includes('dokumen') || status.includes('pending')) return idxOf('dokumen');
         if (status.includes('penawaran') || status.includes('offer')) {
+            if (isInternshipType(app.lowongan?.tipe_pekerjaan)) return idxOf('dokumen');
             const latestAppOffer = app.penawaran?.[app.penawaran.length - 1];
-            if (latestAppOffer?.status_penawaran === 'Diterima') return 4;
-            return 3;
+            if (latestAppOffer?.status_penawaran === 'Diterima') return idxOf('dokumen');
+            return idxOf('penawaran');
         }
-        if (status.includes('wawancara') || status.includes('interview')) return 2;
-        if (status.includes('screening')) return 1;
-        return 0; // Lamaran Diterima
+        if (status.includes('wawancara') || status.includes('interview')) return idxOf('wawancara');
+        if (status.includes('screening')) return idxOf('screening');
+        return idxOf('submitted');
     };
 
     const currentStageIndex = getStageIndex(activeApp);
-    const viewedStageIndex = selectedStageIndex !== null ? selectedStageIndex : currentStageIndex;
+    const viewedStageIndex = selectedStageIndex !== null && selectedStageIndex < stepperStages.length
+        ? selectedStageIndex
+        : currentStageIndex;
+    const viewedStageKey = stepperStages[viewedStageIndex]?.key || 'submitted';
     const isRejected = (activeApp?.status_lamaran || '').toLowerCase().includes('ditolak');
+    const suratSebelumSk = (activeApp?.dokumen || []).find(
+        (d) => String(d.jenis_dokumen || '').trim().toLowerCase() === 'surat sebelum sk'
+    );
 
     const latestInterview = activeApp?.wawancara && activeApp.wawancara.length > 0
         ? [...activeApp.wawancara]
@@ -222,11 +246,13 @@ export default function Dashboard({ lamarans, lamaran }) {
 
         const status = (app.status_lamaran || '').toLowerCase();
         const isAppRejected = status.includes('ditolak');
+        const targetKey = stepperStages[targetStageIndex]?.key || 'submitted';
+        const stageNum = targetStageIndex + 1;
 
         // If target stage is in the future
         if (targetStageIndex > curStageIndex && !isAppRejected) {
             return {
-                bannerTitle: `TAHAP ${targetStageIndex + 1}: ${stepperSteps[targetStageIndex].toUpperCase()}`,
+                bannerTitle: `TAHAP ${stageNum}: ${(stepperSteps[targetStageIndex] || '').toUpperCase()}`,
                 bannerBadge: 'BELUM DIBUKA',
                 boxTitle: 'TAHAPAN INI BELUM DILALUI',
                 boxDesc: `Tahapan ini belum dapat diakses karena lamaran Anda saat ini masih berada pada tahap "${stepperSteps[curStageIndex]}". Informasi dan formulir untuk tahapan ini akan terbuka secara otomatis setelah Anda berhasil menyelesaikan tahapan sebelumnya.`,
@@ -234,8 +260,8 @@ export default function Dashboard({ lamarans, lamaran }) {
             };
         }
 
-        // Stage 0: Lamaran Diterima
-        if (targetStageIndex === 0) {
+        // Stage: Lamaran Diterima
+        if (targetKey === 'submitted') {
             return {
                 bannerTitle: 'TAHAP 1: LAMARAN DITERIMA',
                 bannerBadge: 'TERCATAT',
@@ -244,10 +270,10 @@ export default function Dashboard({ lamarans, lamaran }) {
             };
         }
 
-        // Stage 1: Screening
-        if (targetStageIndex === 1) {
-            const isDone = curStageIndex > 1 || app.skor_kecocokan !== null;
-            if (isAppRejected && curStageIndex === 1) {
+        // Stage: Screening
+        if (targetKey === 'screening') {
+            const isDone = curStageIndex > targetStageIndex || app.skor_kecocokan !== null;
+            if (isAppRejected && curStageIndex === targetStageIndex) {
                 return {
                     bannerTitle: 'TAHAP 2: SCREENING CV & PORTOFOLIO',
                     bannerBadge: 'TIDAK LOLOS',
@@ -265,13 +291,13 @@ export default function Dashboard({ lamarans, lamaran }) {
             };
         }
 
-        // Stage 2: Wawancara
-        if (targetStageIndex === 2) {
-            const isInterviewDone = latestInterview?.status_wawancara === 'Selesai' || curStageIndex > 2;
+        // Stage: Wawancara
+        if (targetKey === 'wawancara') {
+            const isInterviewDone = latestInterview?.status_wawancara === 'Selesai' || curStageIndex > targetStageIndex;
             const isScheduled = latestInterview?.status_wawancara === 'Terjadwal';
             const isRescheduleMode = isRescheduling || isPendingReschedule;
 
-            if (isAppRejected && curStageIndex === 2) {
+            if (isAppRejected && curStageIndex === targetStageIndex) {
                 return {
                     bannerTitle: 'TAHAP WAWANCARA',
                     bannerBadge: 'TIDAK LOLOS',
@@ -321,13 +347,13 @@ export default function Dashboard({ lamarans, lamaran }) {
             };
         }
 
-        // Stage 3: Penawaran
-        if (targetStageIndex === 3) {
-            const offerStatus = latestOffer?.status_penawaran || (curStageIndex > 3 ? 'Diterima' : 'Menunggu');
+        // Stage: Penawaran (hanya Full-Time)
+        if (targetKey === 'penawaran') {
+            const offerStatus = latestOffer?.status_penawaran || (curStageIndex > targetStageIndex ? 'Diterima' : 'Menunggu');
             const isWaiting = latestOffer?.status_penawaran === 'Menunggu';
 
             return {
-                bannerTitle: 'TAHAP 4: SURAT PENAWARAN KERJA',
+                bannerTitle: `TAHAP ${stageNum}: SURAT PENAWARAN KERJA`,
                 bannerBadge: isWaiting ? 'MENUNGGU AKSI' : offerStatus.toUpperCase(),
                 boxTitle: 'SURAT PENAWARAN KERJA (OFFERING LETTER)',
                 boxDesc: offerStatus === 'Diterima'
@@ -338,22 +364,22 @@ export default function Dashboard({ lamarans, lamaran }) {
             };
         }
 
-        // Stage 4: Dokumen Tambahan
-        if (targetStageIndex === 4) {
+        // Stage: Dokumen Tambahan
+        if (targetKey === 'dokumen') {
             const hasDocs = app.dokumen && app.dokumen.length > 0;
             return {
-                bannerTitle: 'TAHAP 5: DOKUMEN TAMBAHAN & ONBOARDING',
+                bannerTitle: `TAHAP ${stageNum}: DOKUMEN TAMBAHAN & ONBOARDING`,
                 bannerBadge: hasDocs ? 'TERSEDIA' : 'MENUNGGU UNGGAH',
                 boxTitle: 'UNGGAH DOKUMEN TAMBAHAN / PENDUKUNG',
                 boxDesc: 'Tim rekrutmen membutuhkan dokumen pendukung tambahan (seperti KTP, Ijazah, Transkrip Nilai, Portofolio, atau Sertifikat) untuk melengkapi berkas administrasi dan persiapan onboarding kerja Anda di Cybers Blitz Nusantara.',
             };
         }
 
-        // Stage 5: Surat Keputusan
-        if (targetStageIndex === 5) {
+        // Stage: Surat Keputusan
+        if (targetKey === 'sk') {
             if (isAppRejected) {
                 return {
-                    bannerTitle: 'TAHAP 6: SURAT KEPUTUSAN RESMI',
+                    bannerTitle: `TAHAP ${stageNum}: SURAT KEPUTUSAN RESMI`,
                     bannerBadge: 'TIDAK LOLOS',
                     boxTitle: 'STATUS AKHIR SELEKSI',
                     boxDesc: 'Terima kasih atas minat dan partisipasi Anda dalam proses rekrutmen di Cybers Blitz Nusantara. Setelah mempertimbangkan secara saksama, saat ini kami belum dapat melanjutkan proses lamaran Anda ke tahapan berikutnya. Kami menghargai waktu serta dedikasi yang Anda berikan.',
@@ -361,10 +387,10 @@ export default function Dashboard({ lamarans, lamaran }) {
             }
 
             return {
-                bannerTitle: 'TAHAP 6: SURAT KEPUTUSAN RESMI',
+                bannerTitle: `TAHAP ${stageNum}: SURAT KEPUTUSAN RESMI`,
                 bannerBadge: 'DITERIMA',
                 boxTitle: 'SELAMAT! ANDA RESMI DITERIMA',
-                boxDesc: 'Selamat bergabung dengan Cybers Blitz Nusantara! Berkas penawaran kerja Anda telah diterima dan Anda dinyatakan resmi lolos seluruh tahapan seleksi. Tim HRD kami akan segera menghubungi Anda terkait kelengkapan administrasi dan jadwal onboarding.',
+                boxDesc: 'Selamat bergabung dengan Cybers Blitz Nusantara! Anda dinyatakan resmi lolos seluruh tahapan seleksi. Tim HRD kami akan segera menghubungi Anda terkait kelengkapan administrasi dan jadwal onboarding.',
             };
         }
 
@@ -471,7 +497,7 @@ export default function Dashboard({ lamarans, lamaran }) {
 
     const isProtectedDocument = (jenis = '') => {
         const j = String(jenis || '').trim().toLowerCase();
-        return j.includes('cv') || j.includes('resume') || j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
+        return j.includes('cv') || j.includes('resume') || j === 'surat sebelum sk' || j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
     };
 
     const uploadedDocCategories = new Set(
@@ -570,8 +596,9 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 {applications.map((app) => {
                                     const isSelected = app.id_lamaran === activeApp?.id_lamaran;
                                     const statusLower = (app.status_lamaran || '').toLowerCase();
-                                    const hasOffer = app.penawaran && app.penawaran.length > 0;
-                                    const isWaitingAction = statusLower.includes('penawaran') ||
+                                    const appIsInternship = isInternshipType(app.lowongan?.tipe_pekerjaan);
+                                    const hasOffer = !appIsInternship && app.penawaran && app.penawaran.length > 0;
+                                    const isWaitingAction = (!appIsInternship && statusLower.includes('penawaran')) ||
                                         (app.wawancara && app.wawancara.some(w => w.status_wawancara === 'Terjadwal' || w.status_wawancara === 'Ditunda'));
 
                                     return (
@@ -609,9 +636,9 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                         <StatusBadge variant="danger">DITOLAK</StatusBadge>
                                                     ) : statusLower.includes('diterima') || statusLower.includes('hired') ? (
                                                         <StatusBadge variant="success">DITERIMA</StatusBadge>
-                                                    ) : statusLower.includes('dokumen') ? (
+                                                    ) : statusLower.includes('dokumen') || (appIsInternship && statusLower.includes('pending')) ? (
                                                         <StatusBadge variant="outline">DOKUMEN TAMBAHAN</StatusBadge>
-                                                    ) : statusLower.includes('penawaran') || statusLower.includes('offer') || (hasOffer && !statusLower.includes('diterima')) ? (
+                                                    ) : !appIsInternship && (statusLower.includes('penawaran') || statusLower.includes('offer') || (hasOffer && !statusLower.includes('diterima'))) ? (
                                                         <StatusBadge variant="solid">PENAWARAN</StatusBadge>
                                                     ) : statusLower.includes('wawancara') ? (
                                                         <StatusBadge variant="solid">WAWANCARA</StatusBadge>
@@ -795,8 +822,8 @@ export default function Dashboard({ lamarans, lamaran }) {
                             {/* White Body Details */}
                             <div className="pelamar-stage-body">
 
-                                {/* Sub-box A: Explanatory / Description Card (For stages other than stage 2) */}
-                                {viewedStageIndex !== 2 && (
+                                {/* Sub-box A: Explanatory / Description Card (For stages other than wawancara) */}
+                                {viewedStageKey !== 'wawancara' && (
                                     <div className="pelamar-stage-desc-card">
                                         <div className="pelamar-stage-desc-head">
                                             <h4 className="pelamar-stage-desc-title">
@@ -821,7 +848,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 {/* Sub-box B: Specific Stage Info */}
 
                                 {/* ── TAHAP 0: LAMARAN DITERIMA ── */}
-                                {viewedStageIndex === 0 && (
+                                {viewedStageKey === 'submitted' && (
                                     <div className="space-y-3">
                                         <div className="pelamar-stage-grid-2">
                                             <InfoCard
@@ -870,7 +897,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 )}
 
                                 {/* ── TAHAP 1: SCREENING ── */}
-                                {viewedStageIndex === 1 && (() => {
+                                {viewedStageKey === 'screening' && (() => {
                                     const hasScore = activeApp?.skor_kecocokan !== null && activeApp?.skor_kecocokan !== undefined;
                                     const skor = hasScore ? Number(activeApp.skor_kecocokan) : null;
                                     const skorLabel = !hasScore ? 'Belum Dinilai' : `${skor}%`;
@@ -916,7 +943,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                 })()}
 
                                 {/* ── TAHAP 2: WAWANCARA (INTERVIEW) ── */}
-                                {viewedStageIndex === 2 && (
+                                {viewedStageKey === 'wawancara' && (
                                     <div className="space-y-4">
                                         {/* OPTION A: RESCHEDULE FORM / PENDING VIEW (Image 1) */}
                                         {(isRescheduling || isPendingReschedule) ? (
@@ -1248,8 +1275,8 @@ export default function Dashboard({ lamarans, lamaran }) {
                                     </div>
                                 )}
 
-                                {/* ── TAHAP 3: PENAWARAN (OFFERING) ── */}
-                                {viewedStageIndex === 3 && (
+                                {/* ── TAHAP PENAWARAN (OFFERING) ── */}
+                                {viewedStageKey === 'penawaran' && (
                                     <div className="space-y-3">
                                         {latestOffer ? (
                                             <>
@@ -1335,8 +1362,45 @@ export default function Dashboard({ lamarans, lamaran }) {
                                     </div>
                                 )}
 
-                                {/* ── TAHAP 4: DOKUMEN TAMBAHAN ── */}
-                                {viewedStageIndex === 4 && (
+                                {/* ── TAHAP DOKUMEN TAMBAHAN ── */}
+                                {viewedStageKey === 'dokumen' && (
+                                    <div className="space-y-3">
+                                        {suratSebelumSk && (
+                                            <div className="pelamar-sk-card border-blue-300 bg-blue-50/40">
+                                                <div className="pelamar-sk-header">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="pelamar-sk-icon-box bg-blue-700 text-white">
+                                                            PDF
+                                                        </div>
+                                                        <div>
+                                                            <h5 className="pelamar-sk-title">
+                                                                {suratSebelumSk.file_dokumen || 'Surat_Sebelum_SK.pdf'}
+                                                            </h5>
+                                                            <p className="pelamar-sk-subtitle">
+                                                                Surat Sebelum SK (Surat Balasan / Pengantar dari HRD) • Diunggah {formatIndoDate(suratSebelumSk.tanggal_upload)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <StatusBadge variant="solid">
+                                                        SURAT HRD
+                                                    </StatusBadge>
+                                                </div>
+                                                <div className="pelamar-sk-actions">
+                                                    <a
+                                                        href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-sebelum-sk`}
+                                                        download={suratSebelumSk.file_dokumen || 'Surat_Sebelum_SK.pdf'}
+                                                        className="btn-sk-download"
+                                                    >
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                                        </svg>
+                                                        UNDUH SURAT (PDF)
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        )}
                                     <div className="card-base-sm space-y-3">
                                         <div className="flex justify-between items-center">
                                             <span className="text-xs font-bold text-black uppercase tracking-wider">
@@ -1380,10 +1444,11 @@ export default function Dashboard({ lamarans, lamaran }) {
                                             <p className="text-xs text-gray-500 italic">Belum ada dokumen tambahan yang diunggah.</p>
                                         )}
                                     </div>
+                                    </div>
                                 )}
 
-                                {/* ── TAHAP 5: SURAT KEPUTUSAN (SK) ── */}
-                                {viewedStageIndex === 5 && (() => {
+                                {/* ── TAHAP SURAT KEPUTUSAN (SK) ── */}
+                                {viewedStageKey === 'sk' && (() => {
                                     const uploadedSK = activeApp?.dokumen?.find(d => {
                                         const j = (d.jenis_dokumen || '').trim().toLowerCase();
                                         return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
@@ -1422,7 +1487,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                         : 'Anda telah dinyatakan resmi diterima. Anda dapat langsung mengunduh berkas Surat Keputusan (SK) penerimaan kerja dalam format PDF di bawah ini sebagai bukti kelulusan seleksi dan arsip administrasi.'}
                                                 </p>
 
-                                                <div className="pelamar-sk-actions">
+                                                <div className="pelamar-sk-actions flex flex-wrap gap-2">
                                                     <a
                                                         href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-keputusan`}
                                                         download={uploadedSK?.file_dokumen || `Surat_Keputusan_Penerimaan_${String(activeApp?.id_lamaran || '').padStart(4, '0')}.pdf`}
@@ -1435,6 +1500,15 @@ export default function Dashboard({ lamarans, lamaran }) {
                                                         </svg>
                                                         UNDUH SURAT KEPUTUSAN (PDF)
                                                     </a>
+                                                    {suratSebelumSk && (
+                                                        <a
+                                                            href={`/pelamar/applications/${activeApp?.id_lamaran}/surat-sebelum-sk`}
+                                                            download={suratSebelumSk.file_dokumen || 'Surat_Sebelum_SK.pdf'}
+                                                            className="btn-secondary text-xs !py-2.5 !px-4 inline-flex items-center gap-2 font-bold uppercase tracking-wider"
+                                                        >
+                                                            UNDUH SURAT SEBELUM SK (PDF)
+                                                        </a>
+                                                    )}
                                                 </div>
                                             </div>
                                         ) : (
@@ -1476,8 +1550,8 @@ export default function Dashboard({ lamarans, lamaran }) {
                                     </div>
                                 )}
 
-                                {/* ── SUB-BOX C: THE 4-GRID COMMON METADATA (FOR STAGES OTHER THAN STAGE 2) ── */}
-                                {viewedStageIndex !== 2 && (
+                                {/* ── SUB-BOX C: THE 4-GRID COMMON METADATA (FOR STAGES OTHER THAN WAWANCARA) ── */}
+                                {viewedStageKey !== 'wawancara' && (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                         <InfoCard
                                             label="TANGGAL DIKIRIM"

@@ -24,6 +24,13 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
         kualifikasi: lowongan?.kualifikasi ?? '',
     });
 
+    const isInternshipType = (tipe) => {
+        const normalized = String(tipe || '').trim().toLowerCase();
+        return normalized.includes('intern') || normalized.includes('pkl') || normalized.includes('magang');
+    };
+
+    const isInternship = isInternshipType(data.tipe_pekerjaan);
+
     // Step 1 Validation
     const validateStep1 = () => {
         const errs = {};
@@ -64,9 +71,21 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
         }
 
         if (isEdit && lowongan?.id_lowongan) {
-            put(`/hrd/lowongan/${lowongan.id_lowongan}`);
+            put(`/hrd/lowongan/${lowongan.id_lowongan}`, {
+                transform: (formData) => (
+                    isInternshipType(formData.tipe_pekerjaan)
+                        ? { ...formData, gaji_min: 0, gaji_max: 0 }
+                        : formData
+                ),
+            });
         } else {
-            post('/hrd/lowongan');
+            post('/hrd/lowongan', {
+                transform: (formData) => (
+                    isInternshipType(formData.tipe_pekerjaan)
+                        ? { ...formData, gaji_min: 0, gaji_max: 0 }
+                        : formData
+                ),
+            });
         }
     };
 
@@ -77,6 +96,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
             ...data,
             posisi: data.posisi || data.judul_lowongan || 'Draft Lowongan',
             status_lowongan: 'Draft',
+            ...(isInternship ? { gaji_min: 0, gaji_max: 0 } : {}),
         };
         if (isEdit && lowongan?.id_lowongan) {
             router.put(`/hrd/lowongan/${lowongan.id_lowongan}`, payload);
@@ -232,11 +252,15 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                             <div className="hrd-wizard-section-line"></div>
                         </div>
 
+                        <p className="text-xs text-gray-500 mb-4">
+                            Kolom bertanda <span className="text-red-500 font-bold">*</span> wajib diisi saat memposting lowongan.
+                        </p>
+
                         <div className="hrd-form-two-col">
                             {/* Posisi Pekerjaan */}
                             <div className="hrd-input-group">
                                 <label className="hrd-input-label">
-                                    Posisi Pekerjaan
+                                    Posisi Pekerjaan <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -248,6 +272,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                     }))}
                                     placeholder="Posisi Pekerjaan ..."
                                     className="hrd-input-control"
+                                    required
                                 />
                                 {(step1Errors.posisi || errors.posisi) && (
                                     <span className="form-error">
@@ -258,7 +283,9 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
 
                             {/* Department */}
                             <div className="hrd-input-group">
-                                <label className="hrd-input-label">Department</label>
+                                <label className="hrd-input-label">
+                                    Department <span className="text-red-500">*</span>
+                                </label>
                                 <input
                                     type="text"
                                     value={data.departemen}
@@ -267,6 +294,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                     }
                                     placeholder="Department ..."
                                     className="hrd-input-control"
+                                    required
                                 />
                                 {(step1Errors.departemen || errors.departemen) && (
                                     <span className="form-error">
@@ -278,7 +306,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                             {/* Lokasi Pekerjaan */}
                             <div className="hrd-input-group">
                                 <label className="hrd-input-label">
-                                    Lokasi Pekerjaan
+                                    Lokasi Pekerjaan <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -286,6 +314,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                     onChange={(e) => setData('lokasi', e.target.value)}
                                     placeholder="Lokasi Pekerjaan ..."
                                     className="hrd-input-control"
+                                    required
                                 />
                                 {(step1Errors.lokasi || errors.lokasi) && (
                                     <span className="form-error">
@@ -296,7 +325,9 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
 
                             {/* Tipe Lowongan (Toggle Buttons: FULL-TIME / INTERNSHIP/PKL) */}
                             <div className="hrd-input-group">
-                                <label className="hrd-input-label">Tipe Lowongan</label>
+                                <label className="hrd-input-label">
+                                    Tipe Lowongan <span className="text-red-500">*</span>
+                                </label>
                                 <div className="hrd-toggle-group">
                                     <button
                                         type="button"
@@ -312,67 +343,79 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            setData('tipe_pekerjaan', 'Internship/PKL')
+                                            setData((prev) => ({
+                                                ...prev,
+                                                tipe_pekerjaan: 'Internship/PKL',
+                                                gaji_min: '',
+                                                gaji_max: '',
+                                            }))
                                         }
-                                        className={`hrd-toggle-btn ${
-                                            data.tipe_pekerjaan === 'Internship/PKL' ||
-                                            data.tipe_pekerjaan === 'Magang' ||
-                                            data.tipe_pekerjaan === 'PKL'
-                                                ? 'hrd-toggle-btn--active'
-                                                : 'hrd-toggle-btn--inactive'
-                                        }`}
+                                        className={`hrd-toggle-btn ${isInternship ? 'hrd-toggle-btn--active' : 'hrd-toggle-btn--inactive'}`}
                                     >
                                         INTERNSHIP/PKL
                                     </button>
                                 </div>
                             </div>
 
-                            {/* Gaji Pekerjaan (IDR / Bulan) Min & Max */}
-                            <div className="hrd-input-group">
-                                <label className="hrd-input-label">
-                                    Gaji Pekerjaan ( IDR / Bulan )
-                                </label>
-                                <div className="hrd-range-inputs">
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        value={data.gaji_min}
-                                        onKeyDown={(e) => {
-                                            if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
-                                                e.preventDefault();
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            const val = e.target.value.replace(/[^0-9]/g, '');
-                                            setData('gaji_min', val);
-                                        }}
-                                        placeholder="Min xxxxxxx"
-                                        className="hrd-input-control"
-                                    />
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        value={data.gaji_max}
-                                        onKeyDown={(e) => {
-                                            if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
-                                                e.preventDefault();
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            const val = e.target.value.replace(/[^0-9]/g, '');
-                                            setData('gaji_max', val);
-                                        }}
-                                        placeholder="Max xxxxxxx"
-                                        className="hrd-input-control"
-                                    />
+                            {/* Gaji Pekerjaan (IDR / Bulan) Min & Max — hanya untuk Full-Time */}
+                            {!isInternship ? (
+                                <div className="hrd-input-group">
+                                    <label className="hrd-input-label">
+                                        Gaji Pekerjaan ( IDR / Bulan ) <span className="text-gray-400 font-normal">(opsional)</span>
+                                    </label>
+                                    <div className="hrd-range-inputs">
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={data.gaji_min}
+                                            onKeyDown={(e) => {
+                                                if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
+                                                    e.preventDefault();
+                                                }
+                                            }}
+                                            onChange={(e) => {
+                                                const val = e.target.value.replace(/[^0-9]/g, '');
+                                                setData('gaji_min', val);
+                                            }}
+                                            placeholder="Min xxxxxxx"
+                                            className="hrd-input-control"
+                                        />
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={data.gaji_max}
+                                            onKeyDown={(e) => {
+                                                if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
+                                                    e.preventDefault();
+                                                }
+                                            }}
+                                            onChange={(e) => {
+                                                const val = e.target.value.replace(/[^0-9]/g, '');
+                                                setData('gaji_max', val);
+                                            }}
+                                            placeholder="Max xxxxxxx"
+                                            className="hrd-input-control"
+                                        />
+                                    </div>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="hrd-input-group">
+                                    <label className="hrd-input-label">
+                                        Gaji Pekerjaan
+                                    </label>
+                                    <div className="hrd-input-control bg-gray-100 text-gray-500 text-xs flex items-center">
+                                        Tidak ada gaji pekerjaan untuk lowongan Internship / PKL.
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Status Lowongan */}
                             <div className="hrd-input-group">
-                                <label className="hrd-input-label">Status Lowongan</label>
+                                <label className="hrd-input-label">
+                                    Status Lowongan <span className="text-red-500">*</span>
+                                </label>
                                 <select
                                     value={data.status_lowongan}
                                     onChange={(e) =>
@@ -454,6 +497,10 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                             <div className="hrd-wizard-section-line"></div>
                         </div>
 
+                        <p className="text-xs text-gray-500 mb-4">
+                            Kolom bertanda <span className="text-red-500 font-bold">*</span> wajib diisi saat memposting lowongan.
+                        </p>
+
                         <div className="flex flex-col gap-6">
                             {/* Deskripsi Pekerjaan */}
                             <div className="flex flex-col gap-2">
@@ -466,6 +513,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                     onChange={(e) => setData('deskripsi', e.target.value)}
                                     placeholder="Tuliskan deskripsi lengkap pekerjaan, tanggung jawab, dan peran..."
                                     className="hrd-textarea-large"
+                                    required
                                 ></textarea>
                                 {(step2Errors.deskripsi || errors.deskripsi) && (
                                     <span className="form-error">
@@ -477,7 +525,7 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                             {/* Kualifikasi Pekerjaan */}
                             <div className="flex flex-col gap-2">
                                 <label className="hrd-input-label font-bold text-gray-800">
-                                    Kualifikasi / Persyaratan
+                                    Kualifikasi / Persyaratan <span className="text-gray-400 font-normal">(opsional)</span>
                                 </label>
                                 <textarea
                                     rows={7}
@@ -569,9 +617,11 @@ export default function EditLowongan({ lowongan = null, isEdit = false, atsConfi
                                 <span className="hrd-preview-pill-badge">
                                     [ RESUME WAJIB ]
                                 </span>
-                                <span className="hrd-preview-pill-badge">
-                                    IDR {formatCurrency(data.gaji_min)} - {formatCurrency(data.gaji_max)}
-                                </span>
+                                {!isInternship && (
+                                    <span className="hrd-preview-pill-badge">
+                                        IDR {formatCurrency(data.gaji_min)} - {formatCurrency(data.gaji_max)}
+                                    </span>
+                                )}
                                 <span className="hrd-preview-pill-badge">
                                     BATAS: {formatDatePreview(data.tanggal_tutup)}
                                 </span>

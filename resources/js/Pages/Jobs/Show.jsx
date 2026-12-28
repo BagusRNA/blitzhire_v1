@@ -46,6 +46,8 @@ export default function JobShow({ job, hasActiveApplication = false, application
     }, [pelamar]);
 
     const isClosed = job.status_lowongan && job.status_lowongan !== 'Aktif';
+    const jobTypeLower = String(job.tipe_pekerjaan || '').trim().toLowerCase();
+    const isInternship = jobTypeLower.includes('intern') || jobTypeLower.includes('pkl') || jobTypeLower.includes('magang');
 
     const handleOpenApply = () => {
         if (isClosed) return;
@@ -201,7 +203,7 @@ export default function JobShow({ job, hasActiveApplication = false, application
                             <p className="job-section-text">{job.kualifikasi}</p>
                         </div>
                         
-                        {(Number(job.gaji_min) > 0 || Number(job.gaji_max) > 0) && (
+                        {!isInternship && (Number(job.gaji_min) > 0 || Number(job.gaji_max) > 0) && (
                             <div className="job-salary-card">
                                 <h3 className="job-salary-label">Salary Range</h3>
                                 <p className="job-salary-value">

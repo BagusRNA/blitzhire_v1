@@ -59,6 +59,7 @@ Route::middleware(['auth:hrd'])->prefix('hrd')->name('hrd.')->group(function () 
     Route::post('/kandidat/{id_lamaran}/terima', [\App\Http\Controllers\LamaranDetailController::class, 'terima'])->name('kandidat.terima');
     Route::post('/kandidat/{id_lamaran}/tolak', [\App\Http\Controllers\LamaranDetailController::class, 'tolak'])->name('kandidat.tolak');
     Route::post('/kandidat/{id_lamaran}/revert-status', [\App\Http\Controllers\LamaranDetailController::class, 'revertStatus'])->name('kandidat.revert_status');
+    Route::post('/kandidat/{id_lamaran}/surat-sebelum-sk', [\App\Http\Controllers\LamaranDetailController::class, 'uploadSuratSebelumSk'])->name('kandidat.upload_surat_sebelum_sk');
     Route::post('/kandidat/{id_lamaran}/surat-keputusan', [\App\Http\Controllers\LamaranDetailController::class, 'uploadSuratKeputusan'])->name('kandidat.upload_sk');
     Route::get('/kandidat/dokumen/{id_dokumen}/view', [\App\Http\Controllers\LamaranDetailController::class, 'viewDokumen'])->name('kandidat.dokumen.view');
     Route::get('/kandidat/dokumen/{id_dokumen}/download', [\App\Http\Controllers\LamaranDetailController::class, 'downloadDokumen'])->name('kandidat.dokumen.download');
@@ -91,6 +92,7 @@ Route::middleware(['auth:pelamar'])->prefix('pelamar')->name('pelamar.')->group(
     // Document Actions
     Route::post('/applications/{id_lamaran}/documents', [PelamarController::class, 'uploadDocument'])->name('documents.store');
     Route::delete('/applications/{id_lamaran}/documents/{id_dokumen}', [PelamarController::class, 'deleteDocument'])->name('documents.destroy');
+    Route::get('/applications/{id_lamaran}/surat-sebelum-sk', [PelamarController::class, 'downloadSuratSebelumSk'])->name('applications.download_surat_sebelum_sk');
     Route::get('/applications/{id_lamaran}/surat-keputusan', [PelamarController::class, 'downloadSuratKeputusan'])->name('applications.download_sk');
     Route::get('/applications/{id_lamaran}/surat-keputusan/view', [PelamarController::class, 'viewSuratKeputusan'])->name('applications.view_sk');
 });

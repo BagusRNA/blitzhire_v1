@@ -20,8 +20,12 @@ export default function JadwalWawancara({ lamaran }) {
         });
     };
 
+    const tipePekerjaan = String(lamaran?.lowongan?.tipe_pekerjaan || '').trim().toLowerCase();
+    const isInternship = tipePekerjaan.includes('intern') || tipePekerjaan.includes('pkl') || tipePekerjaan.includes('magang');
+
     const lanjutTanpaWawancara = () => {
-        if (confirm('Yakin ingin melanjutkan tanpa wawancara? (Kandidat akan pindah ke Penawaran)')) {
+        const targetLabel = isInternship ? 'Status Kandidat' : 'Penawaran';
+        if (confirm(`Yakin ingin melanjutkan tanpa wawancara? (Kandidat akan pindah ke ${targetLabel})`)) {
             router.post(route('hrd.kandidat.lanjut_tanpa_wawancara', lamaran.id_lamaran));
         }
     };

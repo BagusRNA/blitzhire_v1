@@ -12,6 +12,17 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
         return j === 'sk' || j.includes('surat keputusan') || /\bsk\b/.test(j);
     };
 
+    const isSuratSebelumSk = (jenis = '') => {
+        return String(jenis || '').trim().toLowerCase() === 'surat sebelum sk';
+    };
+
+    const isInternshipType = (tipe = '') => {
+        const normalized = String(tipe || '').trim().toLowerCase();
+        return normalized.includes('intern') || normalized.includes('pkl') || normalized.includes('magang');
+    };
+
+    const isInternship = isInternshipType(lamaran.lowongan?.tipe_pekerjaan);
+
     const isAdditionalDocType = (jenis = '') => {
         const j = String(jenis || '').trim().toLowerCase();
         return ['ktp', 'ijazah', 'portofolio', 'skck', 'lainnya'].some(t => j.includes(t));
@@ -19,22 +30,38 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
 
     // CV / Resume
     const resume = lamaran.dokumen?.find(d => {
-        if (isSuratKeputusan(d.jenis_dokumen)) return false;
+        if (isSuratKeputusan(d.jenis_dokumen) || isSuratSebelumSk(d.jenis_dokumen)) return false;
         const j = (d.jenis_dokumen || '').toLowerCase();
         return j.includes('cv') || j.includes('resume');
-    }) || lamaran.dokumen?.find(d => !isSuratKeputusan(d.jenis_dokumen) && !isAdditionalDocType(d.jenis_dokumen));
+    }) || lamaran.dokumen?.find(d => !isSuratKeputusan(d.jenis_dokumen) && !isSuratSebelumSk(d.jenis_dokumen) && !isAdditionalDocType(d.jenis_dokumen));
 
     // Dokumen Tambahan (Portofolio, Sertifikat, Ijazah, KTP, SKCK, dll)
     const dokumenTambahan = (lamaran.dokumen || []).filter(d => {
-        return !isSuratKeputusan(d.jenis_dokumen) && d.id_dokumen !== resume?.id_dokumen;
+        return !isSuratKeputusan(d.jenis_dokumen) && !isSuratSebelumSk(d.jenis_dokumen) && d.id_dokumen !== resume?.id_dokumen;
     });
+
+    // Surat Sebelum SK (diunggah HRD sebelum SK resmi)
+    const suratSebelumSk = (lamaran.dokumen || []).find(d => isSuratSebelumSk(d.jenis_dokumen));
 
     // Surat Keputusan (SK) jika sudah diunggah HRD
     const suratKeputusan = (lamaran.dokumen || []).find(d => isSuratKeputusan(d.jenis_dokumen));
 
     const [isReverting, setIsReverting] = useState(false);
     const [targetRevertStatus, setTargetRevertStatus] = useState('Screening');
+    const [showSuratSebelumSkForm, setShowSuratSebelumSkForm] = useState(!suratSebelumSk);
     const [showSkUploadForm, setShowSkUploadForm] = useState(!suratKeputusan);
+
+    // Form Upload Surat Sebelum SK
+    const {
+        data: preSkData,
+        setData: setPreSkData,
+        post: postPreSk,
+        processing: preSkProcessing,
+        errors: preSkErrors,
+        reset: resetPreSk,
+    } = useForm({
+        file_surat: null,
+    });
 
     // Form Upload Surat Keputusan (HRD 22)
     const { data: skData, setData: setSkData, post: postSk, processing: skProcessing, errors: skErrors, reset: resetSk } = useForm({
@@ -53,6 +80,23 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
             target_status: targetRevertStatus
         }, {
             onSuccess: () => setIsReverting(false)
+        });
+    };
+
+    const handleUploadSuratSebelumSk = (e) => {
+        e.preventDefault();
+        if (!preSkData.file_surat) {
+            alert('Pilih file Surat Sebelum SK (PDF) terlebih dahulu!');
+            return;
+        }
+        postPreSk(route('hrd.kandidat.upload_surat_sebelum_sk', lamaran.id_lamaran), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                alert('Surat sebelum SK berhasil diunggah!');
+                resetPreSk();
+                setShowSuratSebelumSkForm(false);
+            }
         });
     };
 
@@ -211,6 +255,110 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
                         <div className="kandidat-doc-empty text-xs text-gray-500 p-3 bg-gray-50 rounded border border-dashed border-gray-300">
                             Belum ada dokumen tambahan yang diunggah oleh kandidat.
                         </div>
+                    )}
+                </div>
+
+                {/* ── Form Upload Surat Sebelum SK (Surat Balasan / Pengantar) ── */}
+                <div className="kandidat-box">
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="kandidat-box-label mb-0">Surat Sebelum SK (Surat Balasan / Pengantar)</div>
+                        {suratSebelumSk ? (
+                            <span className="text-[10px] font-bold bg-green-100 text-green-800 border border-green-300 px-2 py-0.5 rounded uppercase">
+                                ✓ Sudah Diunggah
+                            </span>
+                        ) : (
+                            <span className="text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded uppercase">
+                                Belum Diunggah
+                            </span>
+                        )}
+                    </div>
+
+                    {suratSebelumSk && !showSuratSebelumSkForm ? (
+                        <div className="kandidat-doc-row bg-blue-50/60 p-3 rounded border border-blue-200 mb-3">
+                            <div className="kandidat-doc-meta">
+                                <span className="hrd-doc-icon bg-blue-700 text-white font-bold text-[10px] px-1.5 py-0.5 rounded">
+                                    PDF
+                                </span>
+                                <div>
+                                    <div className="kandidat-doc-filename font-bold text-xs text-blue-950">
+                                        {suratSebelumSk.file_dokumen || 'Surat_Sebelum_SK.pdf'}
+                                    </div>
+                                    <div className="text-[10px] text-blue-800">
+                                        Surat Sebelum SK • Diunggah: {suratSebelumSk.tanggal_upload ? new Date(suratSebelumSk.tanggal_upload).toLocaleDateString('id-ID') : new Date().toLocaleDateString('id-ID')}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="kandidat-doc-actions flex items-center gap-2">
+                                <a
+                                    href={route('hrd.kandidat.dokumen.download', suratSebelumSk.id_dokumen)}
+                                    download
+                                    className="btn-primary-sm text-xs flex items-center gap-1 cursor-pointer"
+                                >
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                    </svg>
+                                    UNDUH SURAT
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowSuratSebelumSkForm(true)}
+                                    className="text-xs text-gray-600 hover:text-black font-semibold underline ml-1 cursor-pointer"
+                                >
+                                    Ganti File
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <form onSubmit={handleUploadSuratSebelumSk} className="p-3.5 bg-gray-50 border border-gray-300 rounded space-y-3">
+                            <p className="text-xs text-gray-700 leading-relaxed">
+                                Unggah berkas surat resmi sebelum penerbitan Surat Keputusan (SK) dalam format <strong>PDF</strong> (misalnya Surat Balasan, Surat Pengantar, atau Surat Keterangan Penerimaan). Dapat diunggah sebelum status kandidat diubah menjadi Diterima.
+                            </p>
+                            <div>
+                                <label className="form-label-base block mb-1 font-bold text-xs">
+                                    Pilih File Surat Sebelum SK (PDF, Maks 5MB) <span className="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="file"
+                                    accept=".pdf,application/pdf"
+                                    onChange={(e) => {
+                                        const file = e.target.files[0];
+                                        if (file) {
+                                            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                                            if (!isPdf) {
+                                                alert('Format file harus berupa PDF!');
+                                                e.target.value = '';
+                                                setPreSkData('file_surat', null);
+                                                return;
+                                            }
+                                            setPreSkData('file_surat', file);
+                                        }
+                                    }}
+                                    className="form-input-file w-full text-xs"
+                                    required
+                                />
+                                {preSkErrors.file_surat && (
+                                    <p className="form-error-base mt-1 text-xs">{preSkErrors.file_surat}</p>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="submit"
+                                    disabled={preSkProcessing}
+                                    className="btn-primary text-xs !py-2 !px-4 uppercase font-bold tracking-wider cursor-pointer"
+                                >
+                                    {preSkProcessing ? 'Mengunggah...' : 'UNGGAH SURAT SEBELUM SK'}
+                                </button>
+                                {suratSebelumSk && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSuratSebelumSkForm(false)}
+                                        className="text-xs text-gray-600 hover:text-black underline ml-2 cursor-pointer"
+                                    >
+                                        Batal
+                                    </button>
+                                )}
+                            </div>
+                        </form>
                     )}
                 </div>
 
@@ -412,7 +560,8 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
                                     >
                                         <option value="Screening">Tahap Screening</option>
                                         <option value="Wawancara">Tahap Wawancara</option>
-                                        <option value="Penawaran">Tahap Penawaran</option>
+                                        {!isInternship && <option value="Penawaran">Tahap Penawaran</option>}
+                                        <option value="Pending">Status Kandidat (Pending)</option>
                                     </select>
                                     <button
                                         type="submit"

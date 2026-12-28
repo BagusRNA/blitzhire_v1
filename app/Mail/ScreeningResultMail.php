@@ -17,6 +17,7 @@ class ScreeningResultMail extends Mailable
     public string $namaPelamar;
     public string $posisi;
     public string $refNo;
+    public bool $isInternship;
 
     public function __construct(
         public Lamaran $lamaran,
@@ -32,6 +33,7 @@ class ScreeningResultMail extends Mailable
             ?? $this->lamaran->lowongan->posisi
             ?? 'Posisi yang Dilamar';
         $this->refNo = '#' . str_pad((string) $this->lamaran->id_lamaran, 4, '0', STR_PAD_LEFT);
+        $this->isInternship = (bool) $this->lamaran->lowongan?->isInternship();
     }
 
     public function envelope(): Envelope

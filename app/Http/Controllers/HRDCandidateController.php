@@ -37,18 +37,25 @@ class HRDCandidateController extends Controller
 
         $lamaran = Lamaran::with(['pelamar', 'lowongan', 'dokumen'])->findOrFail($id_lamaran);
         $previousStatus = strtolower(trim((string) $lamaran->status_lamaran));
-        $newStatus = strtolower(trim((string) $request->status_lamaran));
-        $lamaran->update(['status_lamaran' => $request->status_lamaran]);
+        $requestedStatus = $request->status_lamaran;
+        $newStatus = strtolower(trim((string) $requestedStatus));
+
+        if ($lamaran->lowongan?->isInternship() && in_array($newStatus, ['penawaran', 'offer'], true)) {
+            $requestedStatus = 'Pending';
+            $newStatus = 'pending';
+        }
+
+        $lamaran->update(['status_lamaran' => $requestedStatus]);
 
         if ($previousStatus !== $newStatus) {
             $notifier = app(ApplicationNotificationService::class);
             if ($previousStatus === 'screening' && in_array($newStatus, ['wawancara', 'interview'], true)) {
                 $notifier->sendScreeningResult($lamaran, true, false);
-            } elseif ($previousStatus === 'screening' && in_array($newStatus, ['penawaran', 'offer'], true)) {
+            } elseif ($previousStatus === 'screening' && in_array($newStatus, ['penawaran', 'offer', 'pending'], true)) {
                 $notifier->sendScreeningResult($lamaran, true, true);
             } elseif ($previousStatus === 'screening' && $newStatus === 'ditolak') {
                 $notifier->sendScreeningResult($lamaran, false);
-            } elseif (in_array($previousStatus, ['wawancara', 'interview'], true) && in_array($newStatus, ['penawaran', 'offer'], true)) {
+            } elseif (in_array($previousStatus, ['wawancara', 'interview'], true) && in_array($newStatus, ['penawaran', 'offer', 'pending'], true)) {
                 $notifier->sendInterviewResult($lamaran, true);
             } elseif ($newStatus === 'ditolak') {
                 $notifier->sendInterviewResult($lamaran, false);
@@ -117,7 +124,13 @@ class HRDCandidateController extends Controller
             'lokasi_kerja' => 'required|string|max:100'
         ]);
 
-        $lamaran = Lamaran::with(['pelamar', 'penawaran'])->findOrFail($id_lamaran);
+        $lamaran = Lamaran::with(['pelamar', 'lowongan', 'penawaran'])->findOrFail($id_lamaran);
+        if ($lamaran->lowongan?->isInternship()) {
+            $msg = 'Lowongan Internship/PKL tidak memiliki tahap penawaran gaji. Lanjutkan kandidat langsung ke Status Kandidat.';
+            return back()
+                ->withErrors(['offer' => $msg])
+                ->with('error', $msg);
+        }
         $latestOffer = $lamaran->penawaran->last();
 
         if ($latestOffer && strtolower(trim((string) $latestOffer->status_penawaran)) === 'menunggu') {

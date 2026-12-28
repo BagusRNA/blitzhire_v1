@@ -48,7 +48,7 @@
 
         @if ($skipInterview)
             <p style="margin:0 0 24px; font-size:14px; line-height:1.6; color:#3f3f46;">
-                Lamaran Anda langsung dilanjutkan ke tahap <strong>Penawaran</strong> tanpa melalui sesi wawancara. Tim HRD kami akan segera menghubungi Anda atau Anda dapat memantau perkembangannya melalui dashboard pelamar.
+                Lamaran Anda langsung dilanjutkan ke tahap <strong>{{ $isInternship ? 'Status Kandidat (Dokumen & Keputusan Akhir)' : 'Penawaran' }}</strong> tanpa melalui sesi wawancara. Tim HRD kami akan segera menghubungi Anda atau Anda dapat memantau perkembangannya melalui dashboard pelamar.
             </p>
         @else
             <p style="margin:0 0 24px; font-size:14px; line-height:1.6; color:#3f3f46;">

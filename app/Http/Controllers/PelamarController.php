@@ -192,8 +192,15 @@ class PelamarController extends Controller
             ->firstOrFail();
 
         $jenis = strtolower(trim($dokumen->jenis_dokumen ?? ''));
-        if (str_contains($jenis, 'cv') || str_contains($jenis, 'resume') || $jenis === 'sk' || str_contains($jenis, 'surat keputusan') || preg_match('/\bsk\b/i', $jenis)) {
-            return back()->with('error', 'Dokumen utama (CV / Surat Keputusan) tidak dapat dihapus.');
+        if (
+            str_contains($jenis, 'cv')
+            || str_contains($jenis, 'resume')
+            || str_contains($jenis, 'surat sebelum sk')
+            || $jenis === 'sk'
+            || str_contains($jenis, 'surat keputusan')
+            || preg_match('/\bsk\b/i', $jenis)
+        ) {
+            return back()->with('error', 'Dokumen utama (CV / Surat dari HRD / Surat Keputusan) tidak dapat dihapus.');
         }
 
         if ($dokumen->path_file && Storage::disk('local')->exists($dokumen->path_file)) {
@@ -203,6 +210,43 @@ class PelamarController extends Controller
         $dokumen->delete();
 
         return back()->with('success', 'Dokumen tambahan berhasil dihapus.');
+    }
+
+    /**
+     * Download Surat Sebelum SK (diunggah HRD) untuk pelamar
+     */
+    public function downloadSuratSebelumSk($id_lamaran)
+    {
+        $pelamarId = auth('pelamar')->id();
+        $lamaran = Lamaran::with('dokumen')
+            ->where('id_pelamar', $pelamarId)
+            ->findOrFail($id_lamaran);
+
+        $doc = $lamaran->dokumen->first(function ($d) {
+            return strtolower(trim($d->jenis_dokumen ?? '')) === 'surat sebelum sk';
+        });
+
+        if (!$doc) {
+            abort(404, 'Surat sebelum SK belum tersedia.');
+        }
+
+        $candidates = [
+            Storage::disk('local')->path($doc->path_file),
+            storage_path('app/' . $doc->path_file),
+            storage_path('app/public/' . $doc->path_file),
+            storage_path('app/private/' . $doc->path_file),
+            public_path('storage/' . $doc->path_file),
+        ];
+
+        foreach ($candidates as $filePath) {
+            if (file_exists($filePath) && is_file($filePath)) {
+                return response()->download($filePath, $doc->file_dokumen ?: 'Surat_Sebelum_SK.pdf', [
+                    'Content-Type' => 'application/pdf',
+                ]);
+            }
+        }
+
+        abort(404, 'Berkas surat sebelum SK tidak ditemukan.');
     }
 
     /**

@@ -12,6 +12,9 @@ export default function StatusWawancara({
 }) {
     const savedNote = (catatanWawancara || '').trim();
     const hasSavedNote = savedNote.length > 0;
+    const tipePekerjaan = String(lamaran?.lowongan?.tipe_pekerjaan || '').trim().toLowerCase();
+    const isInternship = tipePekerjaan.includes('intern') || tipePekerjaan.includes('pkl') || tipePekerjaan.includes('magang');
+    const nextStageLabel = isInternship ? 'LANJUT KE STATUS KANDIDAT' : 'LANJUT KE PENAWARAN';
 
     const [showNoteSection, setShowNoteSection] = useState(hasSavedNote || openNote);
     const [isEditingNote, setIsEditingNote] = useState(!hasSavedNote && openNote);
@@ -77,7 +80,7 @@ export default function StatusWawancara({
     };
 
     const handleDecision = (action) => {
-        const label = action === 'tolak' ? 'TOLAK' : 'LANJUT KE PENAWARAN';
+        const label = action === 'tolak' ? 'TOLAK' : nextStageLabel;
         if (confirm(`Yakin ingin ${label} kandidat ini?`)) {
             router.post(route(`hrd.kandidat.${action}`, lamaran.id_lamaran), {
                 catatan: savedNote,
@@ -258,7 +261,7 @@ export default function StatusWawancara({
                                 </div>
                                 {!hasSavedNote && (
                                     <p className="text-[11px] text-gray-500 text-center">
-                                        Simpan note hasil wawancara terlebih dahulu untuk menampilkan tombol Tolak dan Lanjut ke Penawaran.
+                                        Simpan note hasil wawancara terlebih dahulu untuk menampilkan tombol Tolak dan {isInternship ? 'Lanjut ke Status Kandidat' : 'Lanjut ke Penawaran'}.
                                     </p>
                                 )}
                             </form>
@@ -282,7 +285,7 @@ export default function StatusWawancara({
                                         onClick={() => handleDecision('lanjut_penawaran')}
                                         className="btn-primary w-full text-base"
                                     >
-                                        LANJUT KE PENAWARAN
+                                        {nextStageLabel}
                                     </button>
                                 </div>
                             </div>
