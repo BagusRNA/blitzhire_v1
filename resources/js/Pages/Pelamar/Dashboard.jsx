@@ -138,6 +138,23 @@ export default function Dashboard({ lamarans, lamaran }) {
         ? activeApp.penawaran[activeApp.penawaran.length - 1]
         : null;
 
+    const extractHrdNote = (catatan) => {
+        if (!catatan) return '';
+        const marker = '[Catatan Wawancara HRD]:';
+        const idx = catatan.indexOf(marker);
+        if (idx !== -1) {
+            return catatan.slice(idx + marker.length).trim();
+        }
+        return catatan
+            .split(/\r?\n/)
+            .filter((line) => {
+                const t = line.trim();
+                return t && !t.startsWith('[Pelamar]:') && !t.startsWith('[Pengajuan Jadwal Ulang') && !t.startsWith('Pengajuan jadwal ulang disetujui HRD.');
+            })
+            .join('\n')
+            .trim();
+    };
+
     const parseRescheduleInfo = (catatan) => {
         if (!catatan || !catatan.includes('[Pengajuan Jadwal Ulang Pelamar')) return null;
         try {
@@ -285,11 +302,12 @@ export default function Dashboard({ lamarans, lamaran }) {
             }
 
             if (isInterviewDone) {
+                const cleanNote = extractHrdNote(latestInterview?.catatan);
                 return {
                     bannerTitle: 'TAHAP WAWANCARA',
                     bannerBadge: 'SELESAI',
                     boxTitle: 'Note !',
-                    boxDesc: latestInterview?.catatan || 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+                    boxDesc: cleanNote || 'Wawancara telah selesai dilaksanakan. Tim HRD sedang memproses keputusan tahap selanjutnya.',
                     interviewDone: true,
                 };
             }
@@ -298,7 +316,7 @@ export default function Dashboard({ lamarans, lamaran }) {
                 bannerTitle: 'TAHAP WAWANCARA',
                 bannerBadge: isScheduled ? 'TERJADWAL' : 'WAWANCARA',
                 boxTitle: 'UNDANGAN WAWANCARA',
-                boxDesc: latestInterview?.catatan || 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+                boxDesc: extractHrdNote(latestInterview?.catatan) || 'Mohon hadir tepat waktu sesuai jadwal wawancara yang tertera di bawah dan konfirmasi kehadiran Anda.',
                 interviewDone: false,
             };
         }

@@ -7,6 +7,10 @@ export default function Penawaran({ lamaran }) {
         ? lamaran.penawaran[lamaran.penawaran.length - 1]
         : null;
 
+    const offerStatus = existingOffer?.status_penawaran || null;
+    const isWaitingOffer = String(offerStatus || '').trim().toLowerCase() === 'menunggu';
+    const isAcceptedOffer = String(offerStatus || '').trim().toLowerCase() === 'diterima';
+
     const { data, setData, post, processing, errors } = useForm({
         nominal_gaji: existingOffer?.nominal_gaji ? String(Math.round(existingOffer.nominal_gaji)) : '',
         tipe_penawaran: existingOffer?.tipe_penawaran || lamaran.lowongan?.tipe_pekerjaan || 'Full-Time',
@@ -16,6 +20,7 @@ export default function Penawaran({ lamaran }) {
 
     const submitPenawaran = (e) => {
         e.preventDefault();
+        if (isWaitingOffer) return;
         post(route('hrd.kandidat.offer', lamaran.id_lamaran));
     };
 
@@ -37,6 +42,7 @@ export default function Penawaran({ lamaran }) {
     });
 
     const handleLanjutStatusKandidat = () => {
+        if (isWaitingOffer) return;
         router.post(route('hrd.kandidat.lanjut_status_kandidat', lamaran.id_lamaran));
     };
 
@@ -83,6 +89,24 @@ export default function Penawaran({ lamaran }) {
                     </div>
                 )}
 
+                {isWaitingOffer && (
+                    <div className="p-3.5 bg-amber-50 border border-amber-400 rounded-md text-xs text-amber-900 font-medium">
+                        <strong>Penawaran Terkunci (Menunggu Respon):</strong> Penawaran tidak dapat diperbarui dan status kandidat belum dapat dilanjutkan sampai kandidat menerima atau menolak penawaran ini.
+                    </div>
+                )}
+
+                {isAcceptedOffer && (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-400 rounded-md text-xs text-emerald-900 font-medium">
+                        <strong>Penawaran Diterima:</strong> Kandidat telah menerima penawaran. Anda dapat memperbarui penawaran jika diperlukan atau melanjutkan ke Status Kandidat.
+                    </div>
+                )}
+
+                {(errors.offer || errors.status) && (
+                    <div className="p-3 bg-red-50 border border-red-300 rounded-md text-xs font-bold text-red-700">
+                        {errors.offer || errors.status}
+                    </div>
+                )}
+
                 <form onSubmit={submitPenawaran} className="kandidat-form-flow">
                     {/* Form Fields */}
                     <div className="kandidat-form-grid-2">
@@ -91,9 +115,10 @@ export default function Penawaran({ lamaran }) {
                             <input
                                 type="text"
                                 placeholder="Frontend Engineer"
-                                className="form-input-base"
+                                className="form-input-base disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                                 value={data.posisi_kerja}
                                 onChange={e => setData('posisi_kerja', e.target.value)}
+                                disabled={isWaitingOffer}
                                 required
                             />
                             {errors.posisi_kerja && <span className="form-error-base">{errors.posisi_kerja}</span>}
@@ -104,9 +129,10 @@ export default function Penawaran({ lamaran }) {
                             <input
                                 type="text"
                                 placeholder="Bandung"
-                                className="form-input-base"
+                                className="form-input-base disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                                 value={data.lokasi_kerja}
                                 onChange={e => setData('lokasi_kerja', e.target.value)}
+                                disabled={isWaitingOffer}
                                 required
                             />
                             {errors.lokasi_kerja && <span className="form-error-base">{errors.lokasi_kerja}</span>}
@@ -115,9 +141,10 @@ export default function Penawaran({ lamaran }) {
                         <div className="form-group">
                             <label className="form-label-base">Tipe Penawaran</label>
                             <select
-                                className="form-select-base cursor-pointer"
+                                className="form-select-base cursor-pointer disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                                 value={data.tipe_penawaran}
                                 onChange={e => setData('tipe_penawaran', e.target.value)}
+                                disabled={isWaitingOffer}
                             >
                                 <option value="Full-Time">Full-Time</option>
                                 <option value="Part-Time">Part-Time</option>
@@ -132,9 +159,10 @@ export default function Penawaran({ lamaran }) {
                             <input
                                 type="number"
                                 placeholder="7000000"
-                                className="form-input-base"
+                                className="form-input-base disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                                 value={data.nominal_gaji}
                                 onChange={e => setData('nominal_gaji', e.target.value)}
+                                disabled={isWaitingOffer}
                                 required
                             />
                             {errors.nominal_gaji && <span className="form-error-base">{errors.nominal_gaji}</span>}
@@ -143,20 +171,25 @@ export default function Penawaran({ lamaran }) {
 
                     <div className="card-base-sm my-2">
                         <div className="text-xs text-gray-600 flex justify-between items-center">
-                            <span>Status Pengajuan: <strong className="text-black">{existingOffer ? `Terakhir: ${existingOffer.status_penawaran || 'Menunggu'}` : 'Menunggu Respon Kandidat'}</strong></span>
+                            <span>Status Pengajuan: <strong className="text-black">{existingOffer ? `Terakhir: ${existingOffer.status_penawaran || 'Menunggu'}` : 'Belum Ada Penawaran'}</strong></span>
                             <span>Tanggal: <strong className="text-black">{new Date().toLocaleDateString('id-ID')}</strong></span>
                         </div>
                     </div>
 
                     {/* Actions */}
                     <div className="kandidat-action-mt space-y-3">
-                        <button type="submit" disabled={processing} className="btn-primary w-full text-base cursor-pointer font-bold tracking-wider">
+                        <button
+                            type="submit"
+                            disabled={processing || isWaitingOffer}
+                            className="btn-primary w-full text-base cursor-pointer font-bold tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
                             {processing ? 'Menyimpan...' : (existingOffer ? 'PERBARUI & AJUKAN PENAWARAN' : 'AJUKAN PENAWARAN')}
                         </button>
                         <button
                             type="button"
                             onClick={handleLanjutStatusKandidat}
-                            className="btn-secondary w-full text-xs cursor-pointer font-bold tracking-wider uppercase"
+                            disabled={isWaitingOffer}
+                            className="btn-secondary w-full text-xs cursor-pointer font-bold tracking-wider uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             LANJUT KE STATUS KANDIDAT (KEPUTUSAN AKHIR &amp; UNGGAH SK) →
                         </button>

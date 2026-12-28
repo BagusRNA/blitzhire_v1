@@ -507,6 +507,24 @@ class QATestCasesFase6Test extends TestCase
     {
         $this->lamaran->update(['status_lamaran' => 'Offer']);
 
+        // Saat status penawaran masih Menunggu, tidak bisa perbarui penawaran atau lanjut status
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/offer", [
+                'nominal_gaji' => 12000000,
+                'posisi_kerja' => 'Fullstack Developer',
+                'lokasi_kerja' => 'Jakarta',
+            ])
+            ->assertSessionHasErrors('offer');
+
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/lanjut-status-kandidat")
+            ->assertSessionHasErrors('status');
+
+        $this->assertEquals('Offer', $this->lamaran->fresh()->status_lamaran);
+
+        // Setelah penawaran Diterima, HRD dapat memperbarui penawaran dan melanjutkan status
+        $this->penawaran->update(['status_penawaran' => 'Diterima']);
+
         $moveResponse = $this->actingAs($this->hrd, 'hrd')
             ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/lanjut-status-kandidat");
 
@@ -521,6 +539,28 @@ class QATestCasesFase6Test extends TestCase
             ->component('HRD/Kandidat/DetailPelamar')
             ->where('lamaran.status_lamaran', 'Pending')
         );
+    }
+
+    public function test_hrd_can_update_offer_after_offer_is_accepted()
+    {
+        $this->lamaran->update(['status_lamaran' => 'Offer']);
+        $this->penawaran->update(['status_penawaran' => 'Diterima']);
+
+        $this->actingAs($this->hrd, 'hrd')
+            ->post("/hrd/kandidat/{$this->lamaran->id_lamaran}/offer", [
+                'nominal_gaji' => 13500000,
+                'posisi_kerja' => 'Senior Fullstack Developer',
+                'lokasi_kerja' => 'Jakarta',
+            ])
+            ->assertRedirect(route('hrd.manajemen-kandidat'))
+            ->assertSessionHas('success', 'Penawaran berhasil diajukan!');
+
+        $this->assertDatabaseHas('penawaran', [
+            'id_lamaran'       => $this->lamaran->id_lamaran,
+            'nominal_gaji'     => 13500000,
+            'posisi_kerja'     => 'Senior Fullstack Developer',
+            'status_penawaran' => 'Menunggu',
+        ]);
     }
 
     /**

@@ -306,4 +306,68 @@ class EmailNotificationsTest extends TestCase
                 && count($mail->attachments()) === 1;
         });
     }
+
+    public function test_inline_interview_note_can_be_saved_updated_and_preserves_system_tags(): void
+    {
+        $lamaran = $this->createLamaran('Wawancara');
+        $jadwal = JadwalWawancara::create([
+            'id_lamaran'        => $lamaran->id_lamaran,
+            'tanggal_wawancara' => now()->addDays(1)->format('Y-m-d H:i:s'),
+            'lokasi'            => '-',
+            'interviewer'       => 'HRD Demo',
+            'status_wawancara'  => 'Terjadwal',
+            'format_wawancara'  => 'Online',
+            'link_meeting'      => 'https://meet.google.com/demo',
+            'catatan'           => '[Pelamar]: Telah mengonfirmasi kehadiran wawancara.',
+        ]);
+
+        // Empty note is rejected
+        $this->actingAs($this->hrd, 'hrd')
+            ->post(route('hrd.kandidat.save_catatan_wawancara', $lamaran->id_lamaran), [
+                'catatan' => '   ',
+            ])
+            ->assertSessionHasErrors('catatan');
+
+        // System confirmation tag alone does not count as saved HRD note
+        $this->actingAs($this->hrd, 'hrd')
+            ->get(route('hrd.kandidat.status_wawancara', $lamaran->id_lamaran))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('HRD/Kandidat/StatusWawancara')
+                ->where('catatanWawancara', '')
+            );
+
+        // Save note
+        $this->actingAs($this->hrd, 'hrd')
+            ->post(route('hrd.kandidat.save_catatan_wawancara', $lamaran->id_lamaran), [
+                'catatan' => 'Komunikasi baik, perlu cek pengalaman API.',
+            ])
+            ->assertRedirect(route('hrd.kandidat.status_wawancara', $lamaran->id_lamaran))
+            ->assertSessionHas('success', 'Catatan wawancara berhasil disimpan.');
+
+        $jadwal->refresh();
+        $this->assertStringContainsString('[Pelamar]: Telah mengonfirmasi kehadiran wawancara.', $jadwal->catatan);
+        $this->assertEquals('Komunikasi baik, perlu cek pengalaman API.', JadwalWawancara::extractHrdNote($jadwal->catatan));
+
+        // Update note
+        $this->actingAs($this->hrd, 'hrd')
+            ->post(route('hrd.kandidat.save_catatan_wawancara', $lamaran->id_lamaran), [
+                'catatan' => 'Sangat menguasai Laravel & REST API.',
+            ])
+            ->assertRedirect(route('hrd.kandidat.status_wawancara', $lamaran->id_lamaran))
+            ->assertSessionHas('success', 'Catatan wawancara berhasil diperbarui.');
+
+        $jadwal->refresh();
+        $this->assertStringContainsString('[Pelamar]: Telah mengonfirmasi kehadiran wawancara.', $jadwal->catatan);
+        $this->assertEquals('Sangat menguasai Laravel & REST API.', JadwalWawancara::extractHrdNote($jadwal->catatan));
+        $this->assertStringNotContainsString('perlu cek pengalaman API', $jadwal->catatan);
+
+        // Legacy hasil-wawancara route redirects to single-page status-wawancara
+        $this->actingAs($this->hrd, 'hrd')
+            ->get(route('hrd.kandidat.hasil_wawancara', $lamaran->id_lamaran))
+            ->assertRedirect(route('hrd.kandidat.status_wawancara', [
+                'id_lamaran' => $lamaran->id_lamaran,
+                'open_note'  => 1,
+            ]));
+    }
 }

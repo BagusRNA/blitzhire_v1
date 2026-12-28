@@ -255,7 +255,7 @@ class LamaranDetailController extends Controller
 
     // ─── 4. Pengecekan Status Wawancara ──────────────────────────────────────
 
-    public function statusWawancara($id_lamaran)
+    public function statusWawancara(Request $request, $id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
         $jadwalTerakhir = $lamaran->wawancara->last();
@@ -265,11 +265,52 @@ class LamaranDetailController extends Controller
             $pengajuanPelamar = $jadwalTerakhir->catatan;
         }
 
+        $catatanWawancara = JadwalWawancara::extractHrdNote($jadwalTerakhir?->catatan);
+
         return Inertia::render('HRD/Kandidat/StatusWawancara', [
             'lamaran'          => $lamaran,
             'jadwalTerakhir'   => $jadwalTerakhir,
             'pengajuanPelamar' => $pengajuanPelamar,
+            'catatanWawancara' => $catatanWawancara,
+            'openNote'         => $request->boolean('open_note'),
         ]);
+    }
+
+    /** POST: Simpan atau perbarui catatan hasil wawancara dari halaman StatusWawancara */
+    public function saveCatatanWawancara(Request $request, $id_lamaran)
+    {
+        $validated = $request->validate([
+            'catatan' => ['required', 'string', 'max:2000'],
+        ], [
+            'catatan.required' => 'Catatan hasil wawancara wajib diisi sebelum menyimpan.',
+            'catatan.max'      => 'Catatan hasil wawancara maksimal 2000 karakter.',
+        ]);
+
+        $note = trim($validated['catatan']);
+        if ($note === '') {
+            return back()->withErrors([
+                'catatan' => 'Catatan hasil wawancara wajib diisi sebelum menyimpan.',
+            ]);
+        }
+
+        $lamaran = $this->getLamaran($id_lamaran);
+        $jadwal = $lamaran->wawancara->last();
+
+        if (!$jadwal) {
+            return back()->withErrors([
+                'catatan' => 'Jadwal wawancara belum ditemukan.',
+            ]);
+        }
+
+        $wasExisting = JadwalWawancara::extractHrdNote($jadwal->catatan) !== '';
+        $jadwal->update([
+            'catatan' => JadwalWawancara::mergeHrdNote($jadwal->catatan, $note),
+        ]);
+
+        return redirect()->route('hrd.kandidat.status_wawancara', $id_lamaran)
+            ->with('success', $wasExisting
+                ? 'Catatan wawancara berhasil diperbarui.'
+                : 'Catatan wawancara berhasil disimpan.');
     }
 
     // ─── 5. Pengajuan Pelamar (review setelah interview) ────────────────────
@@ -285,16 +326,13 @@ class LamaranDetailController extends Controller
         ]);
     }
 
-    // ─── 5. Hasil Wawancara (note review) ───────────────────────────────────
+    // ─── 5. Hasil Wawancara (redirect ke halaman tunggal StatusWawancara) ───
 
     public function hasilWawancara($id_lamaran)
     {
-        $lamaran = $this->getLamaran($id_lamaran);
-        $jadwalTerakhir = $lamaran->wawancara->last();
-
-        return Inertia::render('HRD/Kandidat/HasilWawancara', [
-            'lamaran'        => $lamaran,
-            'jadwalTerakhir' => $jadwalTerakhir,
+        return redirect()->route('hrd.kandidat.status_wawancara', [
+            'id_lamaran' => $id_lamaran,
+            'open_note'  => 1,
         ]);
     }
 
@@ -315,12 +353,19 @@ class LamaranDetailController extends Controller
 
         // Tandai wawancara terakhir sebagai Selesai dan simpan catatan wawancara jika ada (IR25 / TC41)
         $jadwal = $lamaran->wawancara->last();
+        $cleanNote = null;
         if ($jadwal) {
             $updateData = ['status_wawancara' => 'Selesai'];
             if ($request->filled('catatan')) {
-                $updateData['catatan'] = $request->catatan;
+                $cleanNote = trim((string) $request->catatan);
+                $updateData['catatan'] = JadwalWawancara::mergeHrdNote($jadwal->catatan, $cleanNote);
+            } else {
+                $extracted = JadwalWawancara::extractHrdNote($jadwal->catatan);
+                $cleanNote = $extracted !== '' ? $extracted : null;
             }
             $jadwal->update($updateData);
+        } elseif ($request->filled('catatan')) {
+            $cleanNote = trim((string) $request->catatan);
         }
 
         $lamaran->update(['status_lamaran' => 'Penawaran']);
@@ -328,7 +373,7 @@ class LamaranDetailController extends Controller
         app(ApplicationNotificationService::class)->sendInterviewResult(
             $lamaran,
             true,
-            $request->filled('catatan') ? (string) $request->catatan : null
+            $cleanNote
         );
 
         return redirect()->route('hrd.manajemen-kandidat')
@@ -341,6 +386,15 @@ class LamaranDetailController extends Controller
     public function lanjutStatusKandidat($id_lamaran)
     {
         $lamaran = $this->getLamaran($id_lamaran);
+        $latestOffer = $lamaran->penawaran->last();
+
+        if ($latestOffer && strtolower(trim((string) $latestOffer->status_penawaran)) === 'menunggu') {
+            $msg = 'Status kandidat belum dapat dilanjutkan karena penawaran masih berstatus Menunggu respon kandidat.';
+            return back()
+                ->withErrors(['status' => $msg])
+                ->with('error', $msg);
+        }
+
         $lamaran->update(['status_lamaran' => 'Pending']);
 
         return redirect()->route('hrd.kandidat.detail', $lamaran->id_lamaran)
@@ -365,22 +419,29 @@ class LamaranDetailController extends Controller
         $lamaran = $this->getLamaran($id_lamaran);
         $previousStatus = strtolower(trim((string) $lamaran->status_lamaran));
 
-        // Simpan catatan wawancara jika ada (dari HasilWawancara)
+        $jadwal = $lamaran->wawancara->last();
+        $cleanNote = null;
+
+        // Simpan catatan wawancara jika ada (preserves system tags)
         if ($request->filled('catatan')) {
-            $jadwal = $lamaran->wawancara->last();
+            $cleanNote = trim((string) $request->catatan);
             if ($jadwal) {
-                $jadwal->update(['catatan' => $request->catatan]);
+                $jadwal->update([
+                    'catatan' => JadwalWawancara::mergeHrdNote($jadwal->catatan, $cleanNote),
+                ]);
             }
+        } elseif ($jadwal) {
+            $extracted = JadwalWawancara::extractHrdNote($jadwal->catatan);
+            $cleanNote = $extracted !== '' ? $extracted : null;
         }
 
         $lamaran->update(['status_lamaran' => 'Ditolak']);
 
         $notifier = app(ApplicationNotificationService::class);
-        $catatan = $request->filled('catatan') ? (string) $request->catatan : null;
         if ($previousStatus === 'screening') {
-            $notifier->sendScreeningResult($lamaran, false, false, $catatan);
+            $notifier->sendScreeningResult($lamaran, false, false, $cleanNote);
         } else {
-            $notifier->sendInterviewResult($lamaran, false, $catatan);
+            $notifier->sendInterviewResult($lamaran, false, $cleanNote);
         }
 
         return redirect()->route('hrd.manajemen-kandidat')

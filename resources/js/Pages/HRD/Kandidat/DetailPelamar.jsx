@@ -84,58 +84,13 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
 
                 {/* Status Banner */}
                 {isFinalStatus && (
-                    <div className={`p-4 rounded border flex items-center justify-between mb-2 ${lamaran.status_lamaran === 'Diterima' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-red-50 border-red-300 text-red-800'}`}>
-                        <div>
-                            <span className="font-bold text-xs uppercase tracking-wider block">
-                                Status Kandidat Saat Ini: {lamaran.status_lamaran.toUpperCase()}
-                            </span>
-                            <span className="text-xs">
-                                Anda dapat mengembalikan status kandidat ini jika ada perubahan keputusan.
-                            </span>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setIsReverting(true)}
-                            className="px-3 py-1.5 bg-white border border-gray-400 text-gray-800 hover:bg-gray-100 rounded text-xs font-bold uppercase transition cursor-pointer"
-                        >
-                            ↩ Ubah / Kembalikan Status
-                        </button>
-                    </div>
-                )}
-
-                {/* Modal Revert Status */}
-                {isReverting && (
-                    <div className="p-4 bg-amber-50 border border-amber-300 rounded mb-4 shadow-sm">
-                        <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900 mb-2">
-                            Kembalikan Status Pelamar
-                        </h4>
-                        <p className="text-xs text-amber-800 mb-3">
-                            Pilih tahap proses rekrutmen untuk mengembalikan kandidat ini:
-                        </p>
-                        <form onSubmit={handleRevertStatus} className="flex items-center gap-3">
-                            <select
-                                value={targetRevertStatus}
-                                onChange={(e) => setTargetRevertStatus(e.target.value)}
-                                className="text-xs font-bold border border-gray-300 rounded px-3 py-1.5 bg-white cursor-pointer"
-                            >
-                                <option value="Screening">Tahap Screening</option>
-                                <option value="Wawancara">Tahap Wawancara</option>
-                                <option value="Penawaran">Tahap Penawaran</option>
-                            </select>
-                            <button
-                                type="submit"
-                                className="px-4 py-1.5 bg-black text-white rounded text-xs font-bold uppercase hover:bg-gray-800 transition cursor-pointer"
-                            >
-                                Konfirmasi Kembalikan
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setIsReverting(false)}
-                                className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs hover:bg-gray-100 transition cursor-pointer"
-                            >
-                                Batal
-                            </button>
-                        </form>
+                    <div className={`p-4 rounded border mb-2 ${lamaran.status_lamaran === 'Diterima' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-red-50 border-red-300 text-red-800'}`}>
+                        <span className="font-bold text-xs uppercase tracking-wider block">
+                            Status Kandidat Saat Ini: {lamaran.status_lamaran.toUpperCase()}
+                        </span>
+                        <span className="text-xs">
+                            Anda dapat mengembalikan status kandidat ini jika ada perubahan keputusan.
+                        </span>
                     </div>
                 )}
 
@@ -440,14 +395,51 @@ export default function DetailPelamar({ lamaran, backUrl = '/hrd/manajemen-kandi
                         </div>
                     )
                 ) : (
-                    <div className="flex justify-end">
-                        <button
-                            type="button"
-                            onClick={() => setIsReverting(true)}
-                            className="btn-secondary text-xs uppercase tracking-wider font-bold cursor-pointer"
-                        >
-                            ↩ Kembalikan Status Kandidat
-                        </button>
+                    <div className="space-y-3">
+                        {isReverting ? (
+                            <div className="p-4 bg-amber-50 border border-amber-300 rounded shadow-sm">
+                                <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900 mb-2">
+                                    Kembalikan Status Pelamar
+                                </h4>
+                                <p className="text-xs text-amber-800 mb-3">
+                                    Pilih tahap proses rekrutmen untuk mengembalikan kandidat ini:
+                                </p>
+                                <form onSubmit={handleRevertStatus} className="flex flex-wrap items-center gap-3">
+                                    <select
+                                        value={targetRevertStatus}
+                                        onChange={(e) => setTargetRevertStatus(e.target.value)}
+                                        className="text-xs font-bold border border-gray-300 rounded px-3 py-1.5 bg-white cursor-pointer"
+                                    >
+                                        <option value="Screening">Tahap Screening</option>
+                                        <option value="Wawancara">Tahap Wawancara</option>
+                                        <option value="Penawaran">Tahap Penawaran</option>
+                                    </select>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-1.5 bg-black text-white rounded text-xs font-bold uppercase hover:bg-gray-800 transition cursor-pointer"
+                                    >
+                                        Konfirmasi Kembalikan
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsReverting(false)}
+                                        className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs hover:bg-gray-100 transition cursor-pointer"
+                                    >
+                                        Batal
+                                    </button>
+                                </form>
+                            </div>
+                        ) : (
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsReverting(true)}
+                                    className="btn-secondary text-xs uppercase tracking-wider font-bold cursor-pointer"
+                                >
+                                    ↩ Kembalikan Status Kandidat
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

@@ -117,6 +117,16 @@ class HRDCandidateController extends Controller
             'lokasi_kerja' => 'required|string|max:100'
         ]);
 
+        $lamaran = Lamaran::with(['pelamar', 'penawaran'])->findOrFail($id_lamaran);
+        $latestOffer = $lamaran->penawaran->last();
+
+        if ($latestOffer && strtolower(trim((string) $latestOffer->status_penawaran)) === 'menunggu') {
+            $msg = 'Penawaran masih berstatus Menunggu respon kandidat dan belum dapat diperbarui.';
+            return back()
+                ->withErrors(['offer' => $msg])
+                ->with('error', $msg);
+        }
+
         $penawaran = Penawaran::create([
             'id_lamaran' => $id_lamaran,
             'nominal_gaji' => $request->nominal_gaji,
@@ -127,7 +137,6 @@ class HRDCandidateController extends Controller
         ]);
 
         // Auto-update candidate status
-        $lamaran = Lamaran::with('pelamar')->findOrFail($id_lamaran);
         $lamaran->update(['status_lamaran' => 'Offer']);
 
         // Send Email Notification

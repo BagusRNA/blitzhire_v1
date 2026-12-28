@@ -50,6 +50,7 @@ Route::middleware(['auth:hrd'])->prefix('hrd')->name('hrd.')->group(function () 
     Route::post('/kandidat/{id_lamaran}/reschedule', [\App\Http\Controllers\LamaranDetailController::class, 'reschedule'])->name('kandidat.reschedule');
     Route::post('/kandidat/{id_lamaran}/reschedule-reject', [\App\Http\Controllers\LamaranDetailController::class, 'rejectReschedule'])->name('kandidat.reschedule_reject');
     Route::get('/kandidat/{id_lamaran}/status-wawancara', [\App\Http\Controllers\LamaranDetailController::class, 'statusWawancara'])->name('kandidat.status_wawancara');
+    Route::post('/kandidat/{id_lamaran}/catatan-wawancara', [\App\Http\Controllers\LamaranDetailController::class, 'saveCatatanWawancara'])->name('kandidat.save_catatan_wawancara');
     Route::get('/kandidat/{id_lamaran}/pengajuan', [\App\Http\Controllers\LamaranDetailController::class, 'pengajuan'])->name('kandidat.pengajuan');
     Route::get('/kandidat/{id_lamaran}/hasil-wawancara', [\App\Http\Controllers\LamaranDetailController::class, 'hasilWawancara'])->name('kandidat.hasil_wawancara');
     Route::post('/kandidat/{id_lamaran}/lanjut-penawaran', [\App\Http\Controllers\LamaranDetailController::class, 'lanjutPenawaran'])->name('kandidat.lanjut_penawaran');
