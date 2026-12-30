@@ -5,7 +5,7 @@
 @layer components {
     /* --- Layout --- */
     .brand-text {
-        @apply font-bold text-xl leading-tight text-gray-900 tracking-wide;
+        @apply font-bold text-xl leading-tight text-white tracking-wide;
     }
     .page-wrapper {
         @apply min-h-screen bg-gray-100 flex flex-col;
@@ -591,12 +591,12 @@
 
     /* 1. Logo di atas sidebar */
     .hrd-sidebar-logo {
-        @apply flex items-center gap-2 px-3 py-4 border-b border-gray-100;
+        @apply flex items-center gap-2 px-3 py-4 border-b border-gray-800 bg-black;
     }
     .hrd-sidebar-logo-text,
     .hrd-topbar-brand-text,
     .portal-brand-text {
-        @apply flex flex-col text-sm font-bold leading-tight text-gray-900;
+        @apply flex flex-col text-sm font-bold leading-tight text-white;
     }
 
     /* 2. Avatar + email */
@@ -637,7 +637,7 @@
         @apply flex items-center justify-between px-6 py-3 bg-white border-b border-t-[3px] border-t-orange-500 border-b-gray-200 shadow-sm sticky top-0 z-40;
     }
     .hrd-topbar-brand {
-        @apply flex items-center gap-2;
+        @apply flex items-center gap-2 bg-black rounded-md px-2.5 py-1.5;
     }
     .hrd-topbar-nav {
         @apply flex items-center gap-6;
@@ -1254,16 +1254,22 @@
         @apply font-bold text-gray-500;
     }
     .kandidat-info-col {
-        @apply col-span-1 md:col-span-2 flex flex-col gap-5;
+        @apply col-span-1 md:col-span-2 flex flex-col gap-2.5;
     }
     .kandidat-info-stack {
-        @apply grid grid-cols-1 gap-3;
+        @apply grid grid-cols-1 sm:grid-cols-2 gap-2.5;
+    }
+    .kandidat-info-stack .info-card {
+        @apply px-3 py-2;
+    }
+    .kandidat-info-stack .info-card-label {
+        @apply mb-0.5;
     }
     .kandidat-content-slot {
-        @apply mt-2;
+        @apply mt-0;
     }
     .kandidat-flow {
-        @apply flex flex-col gap-5;
+        @apply flex flex-col gap-3;
     }
     .kandidat-form-flow {
         @apply flex flex-col gap-6;
@@ -1430,10 +1436,10 @@
        JOB SHOW & EXPLORE JOBS
        ================================================ */
     .job-detail-page {
-        @apply min-h-screen flex flex-col bg-gray-50 font-sans pb-20;
+        @apply min-h-screen flex flex-col bg-gray-50 font-sans;
     }
     .job-detail-main {
-        @apply flex-grow max-w-4xl mx-auto w-full mt-10 px-6;
+        @apply flex-grow max-w-4xl mx-auto w-full mt-10 px-6 pb-20;
     }
     .job-detail-card {
         @apply card-base p-8 sm:p-10;
@@ -1522,7 +1528,7 @@
         @apply flex justify-between items-center h-20;
     }
     .header-brand-link {
-        @apply flex items-center gap-3;
+        @apply flex items-center gap-3 bg-black rounded-md px-3 py-1.5;
     }
     .header-nav {
         @apply flex items-center space-x-6 sm:space-x-8;

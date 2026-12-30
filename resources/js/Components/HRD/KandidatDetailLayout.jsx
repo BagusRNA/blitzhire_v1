@@ -41,11 +41,11 @@ export default function KandidatDetailLayout({ title, lamaran, children, backUrl
                     {/* Right: Info & Content */}
                     <div className="kandidat-info-col">
 
-                        {/* Basic Info as InfoCards */}
+                        {/* Basic Info as Compact 2-Column InfoCards */}
                         <div className="kandidat-info-stack">
                             <InfoCard label="Nama Lengkap" value={pelamar?.nama_lengkap ?? '—'} />
-                            <InfoCard label="Alamat Email" value={pelamar?.email ?? '—'} valueClassName="font-mono text-xs" />
                             <InfoCard label="Nomor HP" value={pelamar?.nomor_hp ?? pelamar?.no_telepon ?? '—'} />
+                            <InfoCard label="Alamat Email" value={pelamar?.email ?? '—'} className="sm:col-span-2" valueClassName="font-mono text-xs break-all" />
                         </div>
 
                         {/* Page Specific Content */}

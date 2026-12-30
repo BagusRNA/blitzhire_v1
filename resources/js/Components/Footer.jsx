@@ -6,7 +6,7 @@ export default function Footer() {
         <footer className="footer-container">
             <div className="footer-inner">
                 <div className="footer-brand-box">
-                    <div className="inline-flex items-center justify-center rounded bg-white p-1.5 flex-shrink-0">
+                    <div className="inline-flex items-center justify-center rounded bg-black border border-gray-700 p-1.5 flex-shrink-0">
                         <img
                             src="/images/logo-cbn-icon-gitlab-dark.png"
                             alt="Cybers Blitz Nusantara"

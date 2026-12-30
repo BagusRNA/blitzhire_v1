@@ -186,7 +186,7 @@ export default function PelamarLayout({ title, children }) {
             <footer className="portal-footer">
                 <div className="portal-footer-inner">
                     <div className="pelamar-footer-brand">
-                        <span className="inline-flex items-center justify-center rounded bg-white p-0.5 flex-shrink-0">
+                        <span className="inline-flex items-center justify-center rounded bg-black border border-gray-700 p-0.5 flex-shrink-0">
                             <img
                                 src="/images/logo-cbn-icon-gitlab-dark.png"
                                 alt="Cybers Blitz Nusantara"

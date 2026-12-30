@@ -22,14 +22,14 @@
                                                 ? $message->embed($logoPath)
                                                 : asset('images/logo-cbn-icon-gitlab-dark.png');
                                         @endphp
-                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="background-color:#000000; border-radius:6px;">
                                             <tr>
-                                                <td valign="middle" style="padding-right:10px;">
+                                                <td valign="middle" style="padding:8px 10px 8px 12px;">
                                                     <img src="{{ $logoSrc }}" alt="BlitzHire CBN" width="44" style="display:block; width:44px; height:auto; border:0;">
                                                 </td>
-                                                <td valign="middle" style="font-size:20px; font-weight:800; letter-spacing:0.8px; color:#09090b; text-transform:uppercase; line-height:1;">
+                                                <td valign="middle" style="padding:8px 14px 8px 0; font-size:20px; font-weight:800; letter-spacing:0.8px; color:#ffffff; text-transform:uppercase; line-height:1;">
                                                     BLITZ<span style="color:#FF7200;">HIRE</span>
-                                                    <div style="font-size:9px; font-weight:600; color:#71717a; letter-spacing:1.2px; margin-top:3px;">
+                                                    <div style="font-size:9px; font-weight:600; color:#d4d4d8; letter-spacing:1.2px; margin-top:3px;">
                                                         CYBERS BLITZ NUSANTARA
                                                     </div>
                                                 </td>

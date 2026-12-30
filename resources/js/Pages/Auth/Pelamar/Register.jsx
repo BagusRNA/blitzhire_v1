@@ -23,7 +23,7 @@ export default function PelamarRegister() {
             
             <div className="w-full max-w-2xl">
                 <div className="text-center mb-8">
-                    <Link href="/" className="inline-flex items-center justify-center gap-3 text-3xl font-black text-black tracking-tight uppercase">
+                    <Link href="/" className="inline-flex items-center justify-center gap-3 text-3xl font-black text-white bg-black rounded-lg px-4 py-2 tracking-tight uppercase">
                         <img
                             src="/images/logo-cbn-icon-gitlab-dark.png"
                             alt="Cybers Blitz Nusantara"
